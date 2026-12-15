@@ -466,7 +466,7 @@
 
 <script>
 // ---------- estado ----------
-const APP_VERSION = '3.1.0'; // atualizar a cada release (ver changelog no README)
+const APP_VERSION = '3.2.0'; // atualizar a cada release (ver changelog no README)
 const VIEW_KEY = 'forexViewV3'; // v3: a tela inicial passou a ser a Visão geral
 const HIST_COLLAPSE_KEY = 'forexHistCollV1';
 const state = { pending: [], reports: {}, trades: [], byMonth: [], byYear: [], byAccount: [], rate: 0.15, globalYear:null, contaCollapsed:new Set(), inv:null, invPtax:null, invCollapsed:new Set() };
@@ -1612,7 +1612,7 @@ function exportXLSX(){
       yr.push(['Total no período',...Y.cols.map(x=>v(x.gain)),v(Y.tot.gain)]);
       yr.push(['Média por mês',...Y.cols.map(x=>v(x.avg)),v(Y.tot.avg)]);
       yr.push(['Taxa média % a.m.',...Y.cols.map(x=>x.rate==null?'':rnd(x.rate*100,2)),Y.tot.rate==null?'':rnd(Y.tot.rate*100,2)]);
-      yr.push(['Renda mensal estimada',...Y.cols.map(x=>v(x.est)),v(Y.tot.est)]);
+      yr.push(['Projeção mensal (saldo × taxa)',...Y.cols.map(x=>v(x.est)),v(Y.tot.est)]);
       sheets.push({name:'Invest Rend Mensal', rows:yr});
     }
     // renda real por conta (proventos nas contas de bolsa, rendimento nas demais), em R$
@@ -1637,7 +1637,7 @@ function exportXLSX(){
 // ---------- investimentos (saldos manuais + rentabilidade TWR) ----------
 const INV_KEY = 'forexInvestV1';
 const INV_DEFAULT_ACCOUNTS = [
-  {id:'binance',        name:'Binance',                 currency:'USD'},
+  {id:'binance',        name:'Binance',                 currency:'USD', incomeSource:'nenhuma'},
   {id:'nomad',          name:'Nomad',                   currency:'USD', incomeSource:'proventos'},
   {id:'picpay',         name:'PicPay',                  currency:'BRL'},
   {id:'mt4-vt',         name:'MT4 (VT Markets)',        currency:'USD'},
@@ -1760,11 +1760,14 @@ function invCalcFor(acc){
   return c;
 }
 // de onde vem a renda mensal da conta: 'rendimento' (variação do saldo) ou 'proventos' (dividendos, JCP…)
-const incomeSrc = acc => acc.incomeSource==='proventos' ? 'proventos' : 'rendimento';
+// 'rendimento' (variação do saldo = renda: Caixinha, Dólar, PicPay, trading) · 'proventos' (bolsa: Nomad, B3)
+// · 'nenhuma' (só valorização: Binance). Renda ≠ rentabilidade: a oscilação de preço vai para "Valorização".
+const incomeSrc = acc => ['proventos','nenhuma'].includes(acc.incomeSource) ? acc.incomeSource : 'rendimento';
 function setInvIncome(id,src){ const a=state.inv.accounts.find(x=>x.id===id); if(a){ a.incomeSource=src; saveInv(); renderInv(); } }
 // renda da conta mês a mês (na moeda da conta) e renda mensal estimada
 function accIncome(acc, c){
   if(incomeSrc(acc)==='rendimento') return {src:'rendimento', monthly:c.monthly, est:c.estMonthlyIncome};
+  if(incomeSrc(acc)==='nenhuma') return {src:'nenhuma', monthly:{}, est:null};
   const monthly={}; c.proventos.forEach(e=>{ const k=e.date.slice(0,7); monthly[k]=(monthly[k]||0)+e.value; });
   // média dos proventos dos últimos 12 meses (ou desde o primeiro lançamento da conta, se for mais recente)
   const cm=curMonthKey(), from=monthAdd(cm,-11);
@@ -1776,7 +1779,9 @@ function accIncome(acc, c){
 // normaliza o estado de investimentos (localStorage ou backup): Nomad e B3 rendem por proventos
 function normalizeInv(v){
   let changed=false;
-  v.accounts.forEach(a=>{ if(a.incomeSource==null){ a.incomeSource = ['nomad','b3-nubank'].includes(a.id) ? 'proventos' : 'rendimento'; changed=true; } });
+  v.accounts.forEach(a=>{ if(a.incomeSource==null){ a.incomeSource = ['nomad','b3-nubank'].includes(a.id) ? 'proventos' : a.id==='binance' ? 'nenhuma' : 'rendimento'; changed=true; } });
+  // v3.2.0: Binance não gera renda, só valorização (decisão do usuário) — aplica uma vez
+  if((v.incomeV||0)<2){ v.accounts.forEach(a=>{ if(a.id==='binance') a.incomeSource='nenhuma'; }); v.incomeV=2; changed=true; }
   return changed;
 }
 // Conta ARQUIVADA = já teve lançamentos e o saldo atual é zero. Sai da visão, dos KPIs, das análises
@@ -2247,7 +2252,8 @@ function invLedgerHtml(acc, c){
         <option value="BRL" ${cur==='BRL'?'selected':''}>R$</option><option value="USD" ${cur==='USD'?'selected':''}>US$</option></select></label>
       <label class="subtle" title="Bolsa de valores: a renda são os proventos (dividendos, JCP); a oscilação das cotações não é renda.">Renda vem de <select onchange="setInvIncome('${acc.id}',this.value)" onclick="event.stopPropagation()">
         <option value="rendimento" ${incomeSrc(acc)==='rendimento'?'selected':''}>Rendimento do saldo</option>
-        <option value="proventos" ${incomeSrc(acc)==='proventos'?'selected':''}>Proventos (dividendos, JCP)</option></select></label>
+        <option value="proventos" ${incomeSrc(acc)==='proventos'?'selected':''}>Proventos (dividendos, JCP)</option>
+        <option value="nenhuma" ${incomeSrc(acc)==='nenhuma'?'selected':''}>Sem renda (só valorização)</option></select></label>
       <button class="linkbtn" onclick="event.stopPropagation();renameInvAccount('${acc.id}')">Renomear</button>
       <button class="linkbtn" style="color:var(--neg)" onclick="event.stopPropagation();delInvAccount('${acc.id}')">Excluir conta</button>
     </div></div>`;
@@ -2318,7 +2324,7 @@ function renderInv(){
 }
 
 // ---------- (9) mapa de calor da rentabilidade mensal ----------
-const INV_YIELD_CUR_KEY='forexInvYieldCurV1';
+const INV_YIELD_CUR_KEY='forexInvYieldCurV2'; // v3.2.0: chave nova para abrir no modo Renda
 function invYieldMode(){ const m=localStorage.getItem(INV_YIELD_CUR_KEY); return ['renda','pct','BRL','USD','native'].includes(m)?m:'renda'; }
 // ---------- (v3.1.0) renda real por conta, em R$ ----------
 // contas "proventos": soma dos proventos do mês (0 quando não houve); demais: rendimento do saldo
@@ -2330,7 +2336,15 @@ function incomeData(S, pm){
     const vals=months.filter(v=>v!=null), sum=vals.reduce((a,b)=>a+b,0);
     let last=null; for(let i=pm.length-1;i>=0;i--){ if(months[i]!=null && Math.abs(months[i])>0.005){ last={mes:pm[i], v:months[i]}; break; } }
     const lastProv = inc.src==='proventos' && x.c.proventos.length ? x.c.proventos[x.c.proventos.length-1].date : null;
-    return {x, src:inc.src, months, period: vals.length?sum:null, avg: vals.length?sum/vals.length:null, est:conv(inc.est), last, lastProv};
+    // valorização = oscilação de preço (ganho de capital) das contas de bolsa/cripto: variação do saldo
+    // menos os proventos (que já caíram na conta e entraram no saldo). Contas "rendimento" não têm.
+    let valMonths=null, valAvg=null, valPeriod=null;
+    if(inc.src!=='rendimento'){
+      valMonths=pm.map(m=>{ const g=x.c.monthly[m]; if(g==null) return null; return conv(g-(inc.src==='proventos'?(inc.monthly[m]||0):0)); });
+      const vv=valMonths.filter(v=>v!=null);
+      if(vv.length){ valPeriod=vv.reduce((a,b)=>a+b,0); valAvg=valPeriod/vv.length; }
+    }
+    return {x, src:inc.src, months, period: vals.length?sum:null, avg: vals.length?sum/vals.length:null, est:conv(inc.est), last, lastProv, valMonths, valAvg, valPeriod};
   });
   const months=pm.map((m,i)=>{ let s=0, any=false; rows.forEach(r=>{ if(r.months[i]!=null){ s+=r.months[i]; any=true; } }); return any?s:null; });
   const withEst=rows.filter(r=>r.est!=null);
@@ -2339,20 +2353,25 @@ function incomeData(S, pm){
           period: months.some(v=>v!=null) ? months.reduce((s,v)=>s+(v||0),0) : null,
           avg: (()=>{ const v=months.filter(v=>v!=null); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; })() }};
 }
-function srcTag(src){ return src==='proventos' ? '<span class="tone lembrete" style="margin:0">Proventos</span>' : '<span class="tone info" style="margin:0">Rendimento</span>'; }
+function srcTag(src){ return src==='proventos' ? '<span class="tone lembrete" style="margin:0">Proventos</span>' : src==='nenhuma' ? '<span class="tone info" style="margin:0;border-style:dashed">Sem renda</span>' : '<span class="tone info" style="margin:0">Rendimento</span>'; }
 function renderIncomeHeat(S, pm){
   const tbl=document.getElementById('tblInvYield'), note=document.getElementById('invYieldNote');
   document.getElementById('invHeatSub').textContent='· renda em R$ · '+periodTxt();
   const D=incomeData(S,pm), curM=curMonthKey(), f=v=>brl(v);
   const hc=v=> v==null ? '<td><div class="hc" style="background:transparent;color:var(--muted)">·</div></td>'
     : `<td><div class="hc" style="background:${v>0.005?'#24513D':(v<-0.005?'#5A2F35':'#2B2E36')}" title="${brl(v)}">${Math.abs(v)<0.005?'0':fmtCell(v)}</div></td>`;
-  const head=`<thead><tr><th class="l">Conta</th><th class="l">Renda vem de</th>${pm.map(m=>`<th style="text-align:center">${shortMonth(m)}${m===curM?'*':''}</th>`).join('')}<th>${periodCol()}</th><th>Média/mês</th><th>Renda/mês estimada</th></tr></thead>`;
-  const rows=D.rows.slice().sort((a,b)=>(b.est==null?-1e15:b.est)-(a.est==null?-1e15:a.est)).map(r=>`<tr><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}</th><td class="l">${srcTag(r.src)}</td>${r.months.map(hc).join('')}
-    <td style="font-weight:600">${r.period==null?'—':deltaMoney(r.period,f,{plain:true})}</td><td>${r.avg==null?'—':deltaMoney(r.avg,f,{plain:true})}</td><td>${incomeHtml(r.est)}</td></tr>`).join('');
-  const trow=`<tr><th scope="row" class="l">Carteira</th><td></td>${D.months.map(v=>v==null?hc(null):hc(v).replace('class="hc" style="','class="hc" style="font-weight:700;')).join('')}
-    <td style="font-weight:700">${D.tot.period==null?'—':deltaMoney(D.tot.period,f,{plain:true})}</td><td>${D.tot.avg==null?'—':deltaMoney(D.tot.avg,f,{plain:true})}</td><td style="font-weight:700">${incomeHtml(D.tot.est)}</td></tr>`;
+  const head=`<thead><tr><th class="l">Conta · renda vem de</th>${pm.map(m=>`<th style="text-align:center">${shortMonth(m)}${m===curM?'*':''}</th>`).join('')}<th>Renda ${periodTxt()}</th><th>Renda média/mês</th><th>Renda/mês estimada</th><th title="Oscilação de preço (ganho de capital) — não é renda">Valorização média/mês</th></tr></thead>`;
+  const dash='<span class="muted">—</span>';
+  const rows=D.rows.slice().sort((a,b)=>(b.est==null?-1e15:b.est)-(a.est==null?-1e15:a.est)).map(r=>`<tr><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}<div style="margin-top:3px;font-weight:400">${srcTag(r.src)}</div></th>${r.months.map(hc).join('')}
+    <td style="font-weight:600">${r.period==null?dash:deltaMoney(r.period,f,{plain:true})}</td><td>${r.avg==null?dash:deltaMoney(r.avg,f,{plain:true})}</td><td>${r.src==='nenhuma'?dash:incomeHtml(r.est)}</td>
+    <td>${r.valAvg==null?dash:deltaMoney(r.valAvg,f,{plain:true})}</td></tr>`).join('');
+  const valTot=D.rows.filter(r=>r.valAvg!=null), valSum=valTot.reduce((s,r)=>s+r.valAvg,0);
+  const trow=`<tr><th scope="row" class="l">Carteira</th>${D.months.map(v=>v==null?hc(null):hc(v).replace('class="hc" style="','class="hc" style="font-weight:700;')).join('')}
+    <td style="font-weight:700">${D.tot.period==null?dash:deltaMoney(D.tot.period,f,{plain:true})}</td><td>${D.tot.avg==null?dash:deltaMoney(D.tot.avg,f,{plain:true})}</td><td style="font-weight:700">${incomeHtml(D.tot.est)}</td>
+    <td>${valTot.length?deltaMoney(valSum,f,{plain:true}):dash}</td></tr>`;
   tbl.innerHTML=head+'<tbody>'+rows+trow+'</tbody>';
-  note.innerHTML='<b>Renda</b> é o dinheiro que a conta de fato gera. Nas contas marcadas como <b>Proventos</b> (bolsa: Nomad, B3…) conta só o que você lançar como <b>Provento</b> (dividendos, JCP, juros, valor líquido); a oscilação das cotações fica fora e aparece só na rentabilidade. Nas demais, renda = rendimento do saldo. '+
+  note.innerHTML='<b>Renda</b> é o dinheiro que a conta de fato gera: <b>Proventos</b> (bolsa: Nomad, B3) = só o que você lançar como Provento (dividendos, JCP, valor líquido); <b>Rendimento</b> (Caixinha, Dólar, trading…) = variação do saldo; <b>Sem renda</b> (Binance) = não entra. '+
+    '<b>Valorização</b> é a oscilação de preço das contas de bolsa e cripto (ganho de capital): fica separada e <b>não</b> soma na renda. '+
     '<b>Renda/mês estimada</b>: proventos = média dos últimos 12 meses; rendimento = saldo atual × taxa média ao mês. Troque a fonte de cada conta abrindo a conta na tabela acima. Valores em R$'+(S.rate?' (US$ pelo PTAX '+num(S.rate)+')':'')+'. * mês em andamento.';
 }
 function setInvYieldCur(m){ try{ localStorage.setItem(INV_YIELD_CUR_KEY,m); }catch(e){} renderInv(); }
@@ -2396,7 +2415,7 @@ function renderInvYield(S, pm){
   const unit = mode==='pct' ? '% ao mês' : mode==='native' ? 'valor na moeda de cada conta' : (mode==='USD'?'valores em US$':'valores em R$');
   document.getElementById('invHeatSub').textContent = '· '+unit+' · '+periodTxt();
   const cell=(r,days,txt,tip)=>`<td><div class="hc" style="background:${heatColor(r)};${days!=null&&days<10?'opacity:.55;':''}" title="${tip}">${txt}</div></td>`;
-  const head=`<thead><tr><th class="l">Conta</th>${pm.map(m=>`<th style="text-align:center">${shortMonth(m)}${m===curM?'*':''}</th>`).join('')}<th style="text-align:center">${periodCol()}</th>${money?'<th>Média/mês</th>':''}<th>Taxa média</th>${money?'<th>Renda/mês estimada</th>':''}</tr></thead>`;
+  const head=`<thead><tr><th class="l">Conta</th>${pm.map(m=>`<th style="text-align:center">${shortMonth(m)}${m===curM?'*':''}</th>`).join('')}<th style="text-align:center">${periodCol()}</th>${money?'<th>Resultado médio/mês</th>':''}<th>Taxa média</th>${money?'<th title="saldo atual × taxa média ao mês — inclui oscilação de preço; não é renda">Projeção/mês</th>':''}</tr></thead>`;
   const rows=measured.map(x=>{ const c=x.c, to=tgt(x), fmt=v=>fmtCur(v,to);
     let psum=0, pany=false;
     const cells=pm.map(m=>{ const f=c.monthlyFactor[m], r=f==null?null:f-1, raw=c.monthly[m], days=c.monthlyDays[m];
@@ -2406,7 +2425,7 @@ function renderInvYield(S, pm){
       return cell(r!=null?r:(v>0?0.001:v<0?-0.001:0), days, txt, `${x.acc.name} · ${monthLabel(m)}: ${r==null?'—':pctFmt(r)} · ${raw==null?'—':fmtCur(raw,x.acc.currency)}${days!=null&&days<10?' (menos de 10 dias medidos)':''}`); }).join('');
     const pr=accPeriodRet(c,pm), yx=yBy[x.acc.id];
     const per = money ? `<td style="font-weight:600">${pany?deltaMoney(psum,fmt,{plain:true}):'—'}</td>` : `<td style="font-weight:600">${deltaPct(pr)}</td>`;
-    return `<tr><th scope="row" class="l" style="font-weight:600">${x.acc.name}</th>${cells}${per}${money?`<td>${yx&&yx.avg!=null?deltaMoney(yx.avg,fmt,{plain:true}):'—'}</td>`:''}<td>${yx&&yx.rate!=null?pctFmt(yx.rate):'—'}</td>${money?`<td>${yx?incomeHtml(yx.est,fmt):'—'}</td>`:''}</tr>`;
+    return `<tr><th scope="row" class="l" style="font-weight:600">${x.acc.name}</th>${cells}${per}${money?`<td>${yx&&yx.avg!=null?deltaMoney(yx.avg,fmt,{plain:true}):'—'}</td>`:''}<td>${yx&&yx.rate!=null?pctFmt(yx.rate):'—'}</td>${money?`<td>${yx&&yx.est!=null?deltaMoney(yx.est,fmt,{plain:true}):'—'}</td>`:''}</tr>`;
   }).join('');
   // linha da carteira
   const ptsBy=Object.fromEntries(S.pts.map(p=>[p.mes,p])), totCur = mode==='USD'?'USD':'BRL', tf=v=>fmtCur(v,totCur);
@@ -2416,12 +2435,12 @@ function renderInvYield(S, pm){
     const v=toTot(p.gain); if(v!=null) tsum+=v;
     return `<td><div class="hc" style="background:${heatColor(p.ret)};font-weight:700" title="Carteira · ${monthLabel(m)}: ${p.ret==null?'—':pctFmt(p.ret)} · ${brl(p.gain)}">${money?fmtCell(v):(p.ret==null?'':(p.ret>=0?'+':'−')+(Math.abs(p.ret)*100).toFixed(1).replace('.',','))}</div></td>`; }).join('');
   const ST=seriesStats(S,pm);
-  const trow=`<tr><th scope="row" class="l">Carteira${mode==='native'?' <span class="subtle">(R$)</span>':''}</th>${tcells}<td style="font-weight:700">${money?deltaMoney(tsum,tf,{plain:true}):deltaPct(ST.ret)}</td>${money?`<td>${Y.tot.avg!=null?deltaMoney(Y.tot.avg,tf,{plain:true}):'—'}</td>`:''}<td>${Y.tot.rate!=null?pctFmt(Y.tot.rate):'—'}</td>${money?`<td>${incomeHtml(Y.tot.est,tf)}</td>`:''}</tr>`;
+  const trow=`<tr><th scope="row" class="l">Carteira${mode==='native'?' <span class="subtle">(R$)</span>':''}</th>${tcells}<td style="font-weight:700">${money?deltaMoney(tsum,tf,{plain:true}):deltaPct(ST.ret)}</td>${money?`<td>${Y.tot.avg!=null?deltaMoney(Y.tot.avg,tf,{plain:true}):'—'}</td>`:''}<td>${Y.tot.rate!=null?pctFmt(Y.tot.rate):'—'}</td>${money?`<td>${Y.tot.est!=null?deltaMoney(Y.tot.est,tf,{plain:true}):'—'}</td>`:''}</tr>`;
   tbl.innerHTML=head+'<tbody>'+rows+trow+'</tbody>';
   const semTaxa=Y.cols.filter(x=>x.rate==null).map(x=>x.acc.name);
   note.innerHTML = `<span class="legend" style="display:inline-flex;margin-right:10px"><span>−2%</span>${['#9E3B44','#5A2F35','#2B2E36','#24513D','#1F6B47'].map(c=>`<i class="sw" style="background:${c};margin:0"></i>`).join('')}<span>+2%</span></span>`+
     'O ganho medido em cada <b>Saldo</b> é distribuído pelos dias do período em que ocorreu. Células apagadas: mês com menos de 10 dias medidos. * mês em andamento. '+
-    '<b>Taxa média</b> e <b>renda/mês estimada</b> usam todo o histórico da conta (saldo atual × taxa média) e não garantem resultado futuro. '+
+    'Este modo mostra a <b>rentabilidade em dinheiro</b> (inclui oscilação de preço), não a renda — para renda use o modo <b>Renda</b>. <b>Taxa média</b> e <b>Projeção/mês</b> (saldo atual × taxa média) usam todo o histórico da conta e não garantem resultado futuro. '+
     (rate!=null ? 'Conversão US$⇄R$ pelo PTAX atual ('+num(rate)+'). ' : 'Aguardando PTAX para converter. ')+
     (semTaxa.length ? '<br>Sem taxa ainda (menos de 1 mês de histórico): '+semTaxa.join(', ')+'.' : '');
 }
@@ -2527,12 +2546,13 @@ function renderHome(){
     const lastTxt=r=> r.last ? deltaMoney(conv(r.last.v),fmt,{plain:true})+'<span class="sub2">'+shortMonth(r.last.mes)+'</span>' : '<span class="muted">—</span>';
     incBox.innerHTML=`<div class="toolbar" style="margin-bottom:6px"><h2 style="margin:0">Renda mensal por conta</h2>
         <span class="subtle">Renda estimada da carteira: <b style="font-size:15px">${incomeHtml(conv(ID.tot.est),fmt)}</b> por mês</span></div>
-      <div class="scrollx"><table class="tbl"><thead><tr><th class="l" style="width:26%">Conta</th><th class="l">Renda vem de</th><th>Último mês</th><th>Média ${periodTxt()}</th><th>Renda/mês estimada</th><th class="l" style="width:18%">Participação na renda</th></tr></thead><tbody>
+      <div class="scrollx"><table class="tbl"><thead><tr><th class="l" style="width:26%">Conta</th><th class="l">Renda vem de</th><th>Renda no último mês</th><th>Renda média ${periodTxt()}</th><th>Renda/mês estimada</th><th class="l" style="width:14%">Participação na renda</th><th title="Oscilação de preço (ganho de capital) — não é renda">Valorização média/mês</th></tr></thead><tbody>
       ${rs.map(r=>`<tr class="acc" onclick="toggleInvOpen('${r.x.acc.id}')"><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}</th><td class="l">${srcTag(r.src)}</td>
-        <td>${lastTxt(r)}</td><td>${r.avg==null?'—':deltaMoney(conv(r.avg),fmt,{plain:true})}</td><td style="font-weight:600">${incomeHtml(conv(r.est),fmt)}</td>
-        <td class="l">${r.est>0&&posTot>0?`<div class="bar" style="width:100%"><i style="width:${(r.est/posTot*100).toFixed(1)}%;background:var(--accent)"></i></div>`:''}</td></tr>`).join('')}
+        <td>${r.src==='nenhuma'?'<span class="muted">—</span>':lastTxt(r)}</td><td>${r.avg==null?'<span class="muted">—</span>':deltaMoney(conv(r.avg),fmt,{plain:true})}</td><td style="font-weight:600">${r.src==='nenhuma'?'<span class="muted">—</span>':incomeHtml(conv(r.est),fmt)}</td>
+        <td class="l">${r.est>0&&posTot>0?`<div class="bar" style="width:100%"><i style="width:${(r.est/posTot*100).toFixed(1)}%;background:var(--accent)"></i></div>`:''}</td>
+        <td>${r.valAvg==null?'<span class="muted">—</span>':deltaMoney(conv(r.valAvg),fmt,{plain:true})}</td></tr>`).join('')}
       </tbody></table></div>
-      <div class="subtle" style="margin-top:8px;line-height:1.5">Contas de bolsa (Nomad, B3…) contam só os <b>proventos</b> lançados; as demais contam o rendimento do saldo. Estimativa: proventos = média dos últimos 12 meses; rendimento = saldo atual × taxa média ao mês. Não é garantia de renda futura.
+      <div class="subtle" style="margin-top:8px;line-height:1.5"><b>Renda</b>: proventos lançados (Nomad, B3) e rendimento do saldo (Caixinha, Dólar, trading…); a Binance não gera renda. <b>Valorização</b> é a oscilação de preço das contas de bolsa e cripto — ganho de capital, separado da renda. Estimativa: proventos = média dos últimos 12 meses; rendimento = saldo atual × taxa média ao mês. Não é garantia de renda futura.
         <button class="linkbtn" onclick="setInvYieldCur('renda');setView('invest');document.getElementById('tblInvYield').scrollIntoView({behavior:'smooth',block:'center'})">Ver mês a mês</button></div>`;
   }
 
