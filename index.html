@@ -242,6 +242,7 @@
         <section class="card" id="homeAlloc"></section>
       </div>
       <div class="grid3" id="homeMini"></div>
+      <section class="card" id="homeIncome"></section>
       <div class="grid3">
         <section class="card span2" id="homeInsights"></section>
         <section class="card irmini" id="homeIR"></section>
@@ -269,6 +270,7 @@
             <option value="saldo">Saldo — apura rentabilidade</option>
             <option value="aporte">Aporte — não conta como ganho</option>
             <option value="resgate">Resgate — não conta como perda</option>
+            <option value="provento">Provento — dividendo, JCP, juros (renda)</option>
           </select>
         </div>
         <div class="opt"><label for="invValue">Valor</label><input type="text" id="invValue" placeholder="0,00" style="width:130px"></div>
@@ -294,8 +296,9 @@
     <div id="invAnalysisCard" class="hidden">
       <section class="card">
         <div class="toolbar">
-          <h2 style="margin:0">Rentabilidade mensal <span class="subtle" style="font-weight:normal" id="invHeatSub"></span></h2>
+          <h2 style="margin:0">Mês a mês por conta <span class="subtle" style="font-weight:normal" id="invHeatSub"></span></h2>
           <div class="seg" id="invYieldSeg" role="group" aria-label="Unidade">
+            <button data-m="renda" onclick="setInvYieldCur('renda')" title="Renda real: proventos nas contas de bolsa, rendimento nas demais (R$)">Renda</button>
             <button data-m="pct" onclick="setInvYieldCur('pct')">%</button>
             <button data-m="BRL" onclick="setInvYieldCur('BRL')">R$</button>
             <button data-m="USD" onclick="setInvYieldCur('USD')">US$</button>
@@ -463,7 +466,7 @@
 
 <script>
 // ---------- estado ----------
-const APP_VERSION = '3.0.0'; // atualizar a cada release (ver changelog no README)
+const APP_VERSION = '3.1.0'; // atualizar a cada release (ver changelog no README)
 const VIEW_KEY = 'forexViewV3'; // v3: a tela inicial passou a ser a Visão geral
 const HIST_COLLAPSE_KEY = 'forexHistCollV1';
 const state = { pending: [], reports: {}, trades: [], byMonth: [], byYear: [], byAccount: [], rate: 0.15, globalYear:null, contaCollapsed:new Set(), inv:null, invPtax:null, invCollapsed:new Set() };
@@ -1328,7 +1331,7 @@ async function applyBackup(data){
   if(hasInvBackup){
     const curN = state.inv ? state.inv.entries.length : 0;
     if(curN===0 || confirm('O backup contém '+data.inv.entries.length+' lançamento(s) de investimentos.\nSubstituir os '+curN+' lançamento(s) atuais pelos do backup?')){
-      state.inv = data.inv; saveInv(); renderInv();
+      state.inv = data.inv; normalizeInv(state.inv); saveInv(); renderInv();
       invMsg = ' · investimentos restaurados ('+data.inv.entries.length+' lançamentos, '+data.inv.accounts.length+' contas)';
     }
   }
@@ -1598,7 +1601,7 @@ function exportXLSX(){
     sheets.push({name:'Invest Resumo', rows:resumo});
     const lanc=[['Conta','Moeda','Data','Tipo','Valor','Rentab. período %','Ganho']];
     invActiveAccounts().forEach(acc=>{ const c=invCalcFor(acc);
-      c.entries.forEach(e=>{ const pe=c.perEntry[e.id];
+      (c.allEntries||c.entries).forEach(e=>{ const pe=c.perEntry[e.id];
         lanc.push([acc.name,acc.currency,e.date,e.type,rnd(e.value),pe&&pe.ret!=null?rnd(pe.ret*100,2):'',pe&&pe.gain!=null?rnd(pe.gain):'']); }); });
     sheets.push({name:'Invest Lançamentos', rows:lanc});
     const Y=invYieldData('native');
@@ -1612,6 +1615,13 @@ function exportXLSX(){
       yr.push(['Renda mensal estimada',...Y.cols.map(x=>v(x.est)),v(Y.tot.est)]);
       sheets.push({name:'Invest Rend Mensal', rows:yr});
     }
+    // renda real por conta (proventos nas contas de bolsa, rendimento nas demais), em R$
+    const SI=invSeries();
+    if(SI.first){ const allM=monthsBetweenKeys(SI.first,curMonthKey()), ID=incomeData(SI,allM);
+      const rr=[['Mês',...ID.rows.map(r=>r.x.acc.name+' ('+(r.src==='proventos'?'proventos':'rendimento')+')'),'Carteira (R$)']];
+      allM.forEach((m,i)=>rr.push([m,...ID.rows.map(r=>r.months[i]==null?'':rnd(r.months[i])),ID.months[i]==null?'':rnd(ID.months[i])]));
+      rr.push(['Renda mensal estimada (R$)',...ID.rows.map(r=>r.est==null?'':rnd(r.est)),ID.tot.est==null?'':rnd(ID.tot.est)]);
+      sheets.push({name:'Invest Renda', rows:rr}); }
     const RK=invRiskData().filter(x=>x.risk);
     if(RK.length){
       const rr=[['Conta','Meses medidos','Positivos','Negativos','Melhor mês','Melhor %','Pior mês','Pior %','Oscilação (p.p.)','Maior queda %']];
@@ -1628,11 +1638,11 @@ function exportXLSX(){
 const INV_KEY = 'forexInvestV1';
 const INV_DEFAULT_ACCOUNTS = [
   {id:'binance',        name:'Binance',                 currency:'USD'},
-  {id:'nomad',          name:'Nomad',                   currency:'USD'},
+  {id:'nomad',          name:'Nomad',                   currency:'USD', incomeSource:'proventos'},
   {id:'picpay',         name:'PicPay',                  currency:'BRL'},
   {id:'mt4-vt',         name:'MT4 (VT Markets)',        currency:'USD'},
   {id:'mt5-vt',         name:'MT5 (VT Markets)',        currency:'USD'},
-  {id:'b3-nubank',      name:'B3 (Nubank)',             currency:'BRL'},
+  {id:'b3-nubank',      name:'B3 (Nubank)',             currency:'BRL', incomeSource:'proventos'},
   {id:'dolar-nubank',   name:'Dólar (Nubank)',          currency:'USD'},
   {id:'caixinha-turbo', name:'Caixinha Turbo (Nubank)', currency:'BRL'}
 ];
@@ -1649,6 +1659,7 @@ function loadInv(){
       });
       v.accounts.forEach(a=>{ if(a.mode==='auto'){ migrated=true; } if('mode' in a) delete a.mode; if('reportAccount' in a) delete a.reportAccount; if('autoCreated' in a) delete a.autoCreated; });
       if('suppressedAuto' in v){ delete v.suppressedAuto; migrated=true; }
+      if(normalizeInv(v)) migrated=true;
       if(migrated){ try{ localStorage.setItem(INV_KEY, JSON.stringify(v)); }catch(e){} }
       return v;
     }
@@ -1740,8 +1751,33 @@ function twrFromEntries(es){
           estMonthlyIncome: monthlyRate==null ? null : saldoAtual*monthlyRate};
 }
 // saldo/rentabilidade da conta (100% manual — os relatórios são exclusivos da parte de imposto do FOREX)
+// Proventos (v3.1.0) NÃO entram no cálculo de saldo/rentabilidade: o dinheiro que cai na conta já
+// aparece no próximo Saldo. Eles só alimentam a RENDA das contas marcadas como "Proventos".
 function invCalcFor(acc){
-  return twrFromEntries(invSorted(state.inv.entries.filter(e=>e.account===acc.id)));
+  const all=invSorted(state.inv.entries.filter(e=>e.account===acc.id));
+  const c=twrFromEntries(all.filter(e=>e.type!=='provento'));
+  c.allEntries=all; c.proventos=all.filter(e=>e.type==='provento');
+  return c;
+}
+// de onde vem a renda mensal da conta: 'rendimento' (variação do saldo) ou 'proventos' (dividendos, JCP…)
+const incomeSrc = acc => acc.incomeSource==='proventos' ? 'proventos' : 'rendimento';
+function setInvIncome(id,src){ const a=state.inv.accounts.find(x=>x.id===id); if(a){ a.incomeSource=src; saveInv(); renderInv(); } }
+// renda da conta mês a mês (na moeda da conta) e renda mensal estimada
+function accIncome(acc, c){
+  if(incomeSrc(acc)==='rendimento') return {src:'rendimento', monthly:c.monthly, est:c.estMonthlyIncome};
+  const monthly={}; c.proventos.forEach(e=>{ const k=e.date.slice(0,7); monthly[k]=(monthly[k]||0)+e.value; });
+  // média dos proventos dos últimos 12 meses (ou desde o primeiro lançamento da conta, se for mais recente)
+  const cm=curMonthKey(), from=monthAdd(cm,-11);
+  const first=(c.allEntries[0]||{}).date; const start = first && first.slice(0,7)>from ? first.slice(0,7) : from;
+  const n=Math.max(1, monthsBetweenKeys(start,cm).length);
+  const sum=Object.keys(monthly).filter(k=>k>=start && k<=cm).reduce((s,k)=>s+monthly[k],0);
+  return {src:'proventos', monthly, est: c.allEntries.length ? sum/n : null, n12:n};
+}
+// normaliza o estado de investimentos (localStorage ou backup): Nomad e B3 rendem por proventos
+function normalizeInv(v){
+  let changed=false;
+  v.accounts.forEach(a=>{ if(a.incomeSource==null){ a.incomeSource = ['nomad','b3-nubank'].includes(a.id) ? 'proventos' : 'rendimento'; changed=true; } });
+  return changed;
 }
 // Conta ARQUIVADA = já teve lançamentos e o saldo atual é zero. Sai da visão, dos KPIs, das análises
 // e do Excel; volta sozinha quando receber saldo. Conta nova, ainda sem lançamentos, NÃO é arquivada.
@@ -1799,7 +1835,7 @@ function addInvEntry(){
   state.inv.entries.push({id:Date.now()+Math.random(), account, date, type, value});
   saveInv();
   const acc=state.inv.accounts.find(a=>a.id===account);
-  const lbl={saldo:'Saldo',aporte:'Aporte',resgate:'Resgate'}[type];
+  const lbl={saldo:'Saldo',aporte:'Aporte',resgate:'Resgate',provento:'Provento'}[type];
   msg.innerHTML=`<span class="pos">✓ ${lbl} de ${fmtCur(value,acc.currency)} em ${acc.name} (${brDate(date)}) registrado.</span>`;
   document.getElementById('invValue').value='';
   renderInv();
@@ -2056,13 +2092,17 @@ function invInsights(S, pm, ST){
   if(stale.length) ins.push({tone:'lembrete', score:72, html:`<b>${stale.map(x=>x.acc.name).join('</b>, <b>')}</b> ${stale.length>1?'estão':'está'} sem saldo novo há mais de 45 dias — atualize para as análises continuarem fiéis.`, action:{label:'Lançar saldo', js:`invLaunchFor('${stale[0].acc.id}')`}});
   const pend=S.accs.filter(x=>Math.abs(x.c.pendingFlows)>0.005);
   if(pend.length) ins.push({tone:'lembrete', score:69, html:`Há aportes ou resgates depois do último saldo em <b>${pend.map(x=>x.acc.name).join('</b>, <b>')}</b>. Registre um saldo novo para apurar a rentabilidade.`, action:{label:'Lançar saldo', js:`invLaunchFor('${pend[0].acc.id}')`}});
-  const YB=invYieldData('BRL');
-  if(YB.tot.est!=null) ins.push(YB.tot.est>=0
-    ? {tone:'info', score:34, html:`No ritmo observado, a carteira tende a gerar cerca de <b>${brl(YB.tot.est)}</b> por mês (taxa média de ${pctFmt(YB.tot.rate)} a.m.).`}
-    : {tone:'atencao', score:70, html:`No ritmo observado, a carteira tende a <b>perder ${brl(-YB.tot.est)}</b> por mês (taxa média de ${pctFmt(YB.tot.rate)} a.m.): ela está consumindo capital em vez de gerar renda.`});
-  const comAvg=YB.cols.filter(x=>x.tAvg!=null && Math.abs(x.c.saldoAtual)>0.005);
-  if(comAvg.length>1){ const g=comAvg.reduce((a,b)=>b.tAvg>a.tAvg?b:a);
-    if(g.tAvg>0) ins.push({tone:'info', score:30, html:`Quem mais gera renda hoje: <b>${g.acc.name}</b>, com média de <b>${brl(g.tAvg)}</b> por mês.`}); }
+  // renda real (v3.1.0): proventos nas contas de bolsa, rendimento nas demais
+  const ID=incomeData(S,pm);
+  if(ID.tot.est!=null) ins.push(ID.tot.est>=0
+    ? {tone:'info', score:34, html:`Renda mensal estimada da carteira: <b>${brl(ID.tot.est)}</b> por mês (proventos nas contas de bolsa + rendimento nas demais).`, action:{label:'Ver por conta', js:"setView('home');document.getElementById('homeIncome').scrollIntoView({behavior:'smooth',block:'center'})"}}
+    : {tone:'atencao', score:70, html:`No ritmo atual a carteira tende a <b>perder ${brl(-ID.tot.est)}</b> por mês: as contas de rendimento negativo pesam mais que a renda das outras.`, action:{label:'Ver por conta', js:"setView('home');document.getElementById('homeIncome').scrollIntoView({behavior:'smooth',block:'center'})"}});
+  const gen=ID.rows.filter(r=>r.est!=null && r.est>0 && Math.abs(r.x.c.saldoAtual)>0.005);
+  if(gen.length>1){ const g=gen.reduce((a,b)=>b.est>a.est?b:a);
+    ins.push({tone:'info', score:30, html:`Quem mais gera renda hoje: <b>${g.x.acc.name}</b>, cerca de <b>${brl(g.est)}</b> por mês (${g.src==='proventos'?'proventos':'rendimento do saldo'}).`}); }
+  // contas de bolsa sem provento recente: lembrar de lançar dividendos/JCP
+  ID.rows.filter(r=>r.src==='proventos' && Math.abs(r.x.c.saldoAtual)>0.005 && (!r.lastProv || daysSince(r.lastProv)>90)).forEach((r,i)=>
+    ins.push({tone:'lembrete', score:74-i, html:`<b>${r.x.acc.name}</b> é conta de bolsa, então a renda dela vem dos proventos — ${r.lastProv?'o último foi lançado em '+brDate(r.lastProv):'nenhum provento foi lançado ainda'}. Se recebeu dividendos ou JCP, lance como <b>Provento</b> (valor líquido).`, action:{label:'Lançar provento', js:`invLaunchFor('${r.x.acc.id}');document.getElementById('invType').value='provento'`}}));
   const RK=invRiskData().filter(x=>x.risk);
   RK.filter(x=>x.risk.neg===0 && x.risk.n>=3).forEach(x=>ins.push({tone:'oportunidade', score:40, html:`<b>${x.acc.name}</b> não teve nenhum mês negativo em ${x.risk.n} meses medidos.`}));
   const comSd=RK.filter(x=>x.risk.sd!=null && x.risk.n>=3);
@@ -2182,11 +2222,12 @@ function toggleRiskDetail(){
 function toggleLedgerAll(id){ const s=(state.invLedgerAll ||= new Set()); if(s.has(id)) s.delete(id); else s.add(id); renderInv(); }
 function invLedgerHtml(acc, c){
   const cur=acc.currency;
-  const dayGroups={}; c.entries.forEach(e=>{ (dayGroups[e.date] ||= []).push(e); });
-  const LIM=12, showAll=(state.invLedgerAll ||= new Set()).has(acc.id), total=c.entries.length;
-  const rows=c.entries.slice().reverse().slice(0, showAll?total:LIM).map(e=>{
+  const ents=c.allEntries||c.entries;
+  const dayGroups={}; ents.forEach(e=>{ (dayGroups[e.date] ||= []).push(e); });
+  const LIM=12, showAll=(state.invLedgerAll ||= new Set()).has(acc.id), total=ents.length;
+  const rows=ents.slice().reverse().slice(0, showAll?total:LIM).map(e=>{
     const pe=c.perEntry[e.id];
-    const tlbl={saldo:'Saldo', aporte:'<span class="muted">Aporte</span>', resgate:'<span class="muted">Resgate</span>'}[e.type];
+    const tlbl={saldo:'Saldo', aporte:'<span class="muted">Aporte</span>', resgate:'<span class="muted">Resgate</span>', provento:'<span style="color:var(--accent)">Provento</span>'}[e.type];
     const g=dayGroups[e.date], gi=g.indexOf(e), multi=g.length>1;
     const arrow=(on,up,ch)=>`<span title="${up?'mais recente no dia':'mais antigo no dia'}" style="opacity:${on?.85:.2};${on?'cursor:pointer':''}" ${on?`onclick="event.stopPropagation();moveInvEntry(${e.id},${up})"`:''}>${ch}</span>`;
     const ordCell = multi ? `<span class="subtle" title="ordem dentro do dia — a rentabilidade segue esta sequência">${gi+1}º</span> ${arrow(gi<g.length-1,true,'▲')}${arrow(gi>0,false,'▼')}` : '';
@@ -2204,6 +2245,9 @@ function invLedgerHtml(acc, c){
       <button class="primary mini" onclick="event.stopPropagation();invLaunchFor('${acc.id}')">+ Lançar nesta conta</button>
       <label class="subtle">Moeda <select onchange="setInvCurrency('${acc.id}',this.value)" onclick="event.stopPropagation()">
         <option value="BRL" ${cur==='BRL'?'selected':''}>R$</option><option value="USD" ${cur==='USD'?'selected':''}>US$</option></select></label>
+      <label class="subtle" title="Bolsa de valores: a renda são os proventos (dividendos, JCP); a oscilação das cotações não é renda.">Renda vem de <select onchange="setInvIncome('${acc.id}',this.value)" onclick="event.stopPropagation()">
+        <option value="rendimento" ${incomeSrc(acc)==='rendimento'?'selected':''}>Rendimento do saldo</option>
+        <option value="proventos" ${incomeSrc(acc)==='proventos'?'selected':''}>Proventos (dividendos, JCP)</option></select></label>
       <button class="linkbtn" onclick="event.stopPropagation();renameInvAccount('${acc.id}')">Renomear</button>
       <button class="linkbtn" style="color:var(--neg)" onclick="event.stopPropagation();delInvAccount('${acc.id}')">Excluir conta</button>
     </div></div>`;
@@ -2275,7 +2319,42 @@ function renderInv(){
 
 // ---------- (9) mapa de calor da rentabilidade mensal ----------
 const INV_YIELD_CUR_KEY='forexInvYieldCurV1';
-function invYieldMode(){ const m=localStorage.getItem(INV_YIELD_CUR_KEY); return ['pct','BRL','USD','native'].includes(m)?m:'pct'; }
+function invYieldMode(){ const m=localStorage.getItem(INV_YIELD_CUR_KEY); return ['renda','pct','BRL','USD','native'].includes(m)?m:'renda'; }
+// ---------- (v3.1.0) renda real por conta, em R$ ----------
+// contas "proventos": soma dos proventos do mês (0 quando não houve); demais: rendimento do saldo
+function incomeData(S, pm){
+  const rows=S.accs.map(x=>{
+    const inc=accIncome(x.acc,x.c), conv=v=>v==null?null:S.toBRL(v,x.acc.currency);
+    const first=((x.c.allEntries[0]||{}).date||'').slice(0,7);
+    const months=pm.map(m=>{ const v=inc.monthly[m]; if(v!=null) return conv(v); return (inc.src==='proventos' && first && m>=first) ? 0 : null; });
+    const vals=months.filter(v=>v!=null), sum=vals.reduce((a,b)=>a+b,0);
+    let last=null; for(let i=pm.length-1;i>=0;i--){ if(months[i]!=null && Math.abs(months[i])>0.005){ last={mes:pm[i], v:months[i]}; break; } }
+    const lastProv = inc.src==='proventos' && x.c.proventos.length ? x.c.proventos[x.c.proventos.length-1].date : null;
+    return {x, src:inc.src, months, period: vals.length?sum:null, avg: vals.length?sum/vals.length:null, est:conv(inc.est), last, lastProv};
+  });
+  const months=pm.map((m,i)=>{ let s=0, any=false; rows.forEach(r=>{ if(r.months[i]!=null){ s+=r.months[i]; any=true; } }); return any?s:null; });
+  const withEst=rows.filter(r=>r.est!=null);
+  return {rows, months,
+    tot:{ est: withEst.length ? withEst.reduce((s,r)=>s+r.est,0) : null,
+          period: months.some(v=>v!=null) ? months.reduce((s,v)=>s+(v||0),0) : null,
+          avg: (()=>{ const v=months.filter(v=>v!=null); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; })() }};
+}
+function srcTag(src){ return src==='proventos' ? '<span class="tone lembrete" style="margin:0">Proventos</span>' : '<span class="tone info" style="margin:0">Rendimento</span>'; }
+function renderIncomeHeat(S, pm){
+  const tbl=document.getElementById('tblInvYield'), note=document.getElementById('invYieldNote');
+  document.getElementById('invHeatSub').textContent='· renda em R$ · '+periodTxt();
+  const D=incomeData(S,pm), curM=curMonthKey(), f=v=>brl(v);
+  const hc=v=> v==null ? '<td><div class="hc" style="background:transparent;color:var(--muted)">·</div></td>'
+    : `<td><div class="hc" style="background:${v>0.005?'#24513D':(v<-0.005?'#5A2F35':'#2B2E36')}" title="${brl(v)}">${Math.abs(v)<0.005?'0':fmtCell(v)}</div></td>`;
+  const head=`<thead><tr><th class="l">Conta</th><th class="l">Renda vem de</th>${pm.map(m=>`<th style="text-align:center">${shortMonth(m)}${m===curM?'*':''}</th>`).join('')}<th>${periodCol()}</th><th>Média/mês</th><th>Renda/mês estimada</th></tr></thead>`;
+  const rows=D.rows.slice().sort((a,b)=>(b.est==null?-1e15:b.est)-(a.est==null?-1e15:a.est)).map(r=>`<tr><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}</th><td class="l">${srcTag(r.src)}</td>${r.months.map(hc).join('')}
+    <td style="font-weight:600">${r.period==null?'—':deltaMoney(r.period,f,{plain:true})}</td><td>${r.avg==null?'—':deltaMoney(r.avg,f,{plain:true})}</td><td>${incomeHtml(r.est)}</td></tr>`).join('');
+  const trow=`<tr><th scope="row" class="l">Carteira</th><td></td>${D.months.map(v=>v==null?hc(null):hc(v).replace('class="hc" style="','class="hc" style="font-weight:700;')).join('')}
+    <td style="font-weight:700">${D.tot.period==null?'—':deltaMoney(D.tot.period,f,{plain:true})}</td><td>${D.tot.avg==null?'—':deltaMoney(D.tot.avg,f,{plain:true})}</td><td style="font-weight:700">${incomeHtml(D.tot.est)}</td></tr>`;
+  tbl.innerHTML=head+'<tbody>'+rows+trow+'</tbody>';
+  note.innerHTML='<b>Renda</b> é o dinheiro que a conta de fato gera. Nas contas marcadas como <b>Proventos</b> (bolsa: Nomad, B3…) conta só o que você lançar como <b>Provento</b> (dividendos, JCP, juros, valor líquido); a oscilação das cotações fica fora e aparece só na rentabilidade. Nas demais, renda = rendimento do saldo. '+
+    '<b>Renda/mês estimada</b>: proventos = média dos últimos 12 meses; rendimento = saldo atual × taxa média ao mês. Troque a fonte de cada conta abrindo a conta na tabela acima. Valores em R$'+(S.rate?' (US$ pelo PTAX '+num(S.rate)+')':'')+'. * mês em andamento.';
+}
 function setInvYieldCur(m){ try{ localStorage.setItem(INV_YIELD_CUR_KEY,m); }catch(e){} renderInv(); }
 // mode: 'BRL' | 'USD' (tudo convertido pelo PTAX atual) | 'native' (cada conta na sua moeda; total em R$)
 function invYieldData(mode){
@@ -2306,6 +2385,7 @@ function heatColor(r){ if(r==null) return '#202228'; if(r>=0.02) return '#1F6B47
 function renderInvYield(S, pm){
   const mode=invYieldMode();
   document.querySelectorAll('#invYieldSeg button').forEach(b=>b.classList.toggle('on', b.dataset.m===mode));
+  if(mode==='renda') return renderIncomeHeat(S, pm);
   const tbl=document.getElementById('tblInvYield'), note=document.getElementById('invYieldNote');
   const measured=S.accs.filter(x=>x.c.measured);
   if(!measured.length){ tbl.innerHTML=''; note.innerHTML='Ainda não há rendimento apurado. Ele aparece quando uma conta tem <b>dois saldos</b> (o segundo mede quanto rendeu desde o primeiro).'; return; }
@@ -2365,7 +2445,7 @@ function renderHome(){
   renderPeriodSegs();
   const cur = localStorage.getItem(HOME_CUR_KEY)==='USD' ? 'USD' : 'BRL';
   document.getElementById('homeCurSeg').innerHTML = ['BRL','USD'].map(c=>`<button class="${c===cur?'on':''}" aria-pressed="${c===cur}" onclick="setHomeCur('${c}')">${c==='USD'?'US$':'R$'}</button>`).join('');
-  const S=state.invSeries || invSeries(), rate=S.rate, pm=periodMonths(S.first), ST=seriesStats(S,pm);
+  const S=state.invSeries || invSeries(), rate=S.rate, pm=periodMonths(S.first), ST=seriesStats(S,pm), ID=incomeData(S,pm);
   const conv = v => v==null ? null : cur==='USD' ? (rate ? v/rate : null) : v;
   const fmt = cur==='USD' ? usd : brl;
   const F = v => { const c=conv(v); return c==null?'—':fmt(c); };
@@ -2395,7 +2475,7 @@ function renderHome(){
       <div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap">
         <div class="metric"><div class="l">Aplicado</div><div class="v">${S.fxMissing?'—':F(last.applied)}</div></div>
         <div class="metric"><div class="l">Rendimento acumulado</div><div class="v">${S.fxMissing?'—':deltaMoney(conv(last.val-last.applied),fmt,{plain:true})}</div></div>
-        <div class="metric"><div class="l">Resultado médio/mês</div><div class="v">${incomeHtml(conv(ST.avgGain),fmt)}</div></div>
+        <div class="metric"><div class="l" title="Proventos nas contas de bolsa + rendimento nas demais">Renda mensal estimada</div><div class="v">${incomeHtml(conv(ID.tot.est),fmt)}</div></div>
       </div></div>
       <div style="margin-top:14px">${wealthChart(chartPts, conv, fmt)}</div>`;
   }
@@ -2436,6 +2516,25 @@ function renderHome(){
       <div style="color:${share>0.5?'var(--accent)':'var(--txt)'};font-weight:600;margin-top:2px">${(share*100).toFixed(1).replace('.',',')}% do patrimônio</div></div>
       <svg width="60" height="60" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--panel2)" stroke-width="6"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--accent)" stroke-width="6" stroke-dasharray="${(share*C).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 18 18)"/></svg></section>`
       : '<section class="card"><div class="subtle">Maior posição</div><div class="subtle" style="margin-top:8px">—</div></section>');
+
+  // (v3.1.0) renda mensal por conta — o número da liberdade financeira
+  const incBox=document.getElementById('homeIncome');
+  if(!hasInv){ incBox.classList.add('hidden'); }
+  else {
+    incBox.classList.remove('hidden');
+    const rs=ID.rows.slice().sort((a,b)=>(b.est==null?-1e15:b.est)-(a.est==null?-1e15:a.est));
+    const posTot=rs.reduce((s,r)=>s+(r.est>0?r.est:0),0);
+    const lastTxt=r=> r.last ? deltaMoney(conv(r.last.v),fmt,{plain:true})+'<span class="sub2">'+shortMonth(r.last.mes)+'</span>' : '<span class="muted">—</span>';
+    incBox.innerHTML=`<div class="toolbar" style="margin-bottom:6px"><h2 style="margin:0">Renda mensal por conta</h2>
+        <span class="subtle">Renda estimada da carteira: <b style="font-size:15px">${incomeHtml(conv(ID.tot.est),fmt)}</b> por mês</span></div>
+      <div class="scrollx"><table class="tbl"><thead><tr><th class="l" style="width:26%">Conta</th><th class="l">Renda vem de</th><th>Último mês</th><th>Média ${periodTxt()}</th><th>Renda/mês estimada</th><th class="l" style="width:18%">Participação na renda</th></tr></thead><tbody>
+      ${rs.map(r=>`<tr class="acc" onclick="toggleInvOpen('${r.x.acc.id}')"><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}</th><td class="l">${srcTag(r.src)}</td>
+        <td>${lastTxt(r)}</td><td>${r.avg==null?'—':deltaMoney(conv(r.avg),fmt,{plain:true})}</td><td style="font-weight:600">${incomeHtml(conv(r.est),fmt)}</td>
+        <td class="l">${r.est>0&&posTot>0?`<div class="bar" style="width:100%"><i style="width:${(r.est/posTot*100).toFixed(1)}%;background:var(--accent)"></i></div>`:''}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="subtle" style="margin-top:8px;line-height:1.5">Contas de bolsa (Nomad, B3…) contam só os <b>proventos</b> lançados; as demais contam o rendimento do saldo. Estimativa: proventos = média dos últimos 12 meses; rendimento = saldo atual × taxa média ao mês. Não é garantia de renda futura.
+        <button class="linkbtn" onclick="setInvYieldCur('renda');setView('invest');document.getElementById('tblInvYield').scrollIntoView({behavior:'smooth',block:'center'})">Ver mês a mês</button></div>`;
+  }
 
   // (5) insights priorizados (investimentos + FOREX)
   const list = (hasInv ? invInsights(S,pm,ST) : []).concat(forexInsights());
