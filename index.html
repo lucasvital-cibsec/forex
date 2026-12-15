@@ -332,7 +332,7 @@
 
 <script>
 // ---------- estado ----------
-const APP_VERSION = '2.7.0'; // atualizar a cada release (ver changelog no README)
+const APP_VERSION = '2.7.1'; // atualizar a cada release (ver changelog no README)
 const VIEW_KEY = 'forexViewV1';
 const HIST_COLLAPSE_KEY = 'forexHistCollV1';
 const state = { pending: [], reports: {}, trades: [], byMonth: [], byYear: [], byAccount: [], rate: 0.15, globalYear:'', contaCollapsed:new Set(), inv:null, invPtax:null, invCollapsed:new Set() };
@@ -1123,7 +1123,7 @@ async function applyBackup(data){
 const GD_CLIENT_ID_KEY='gdriveClientIdV1', GD_SYNC_KEY='gdriveLastSyncV1';
 const GD_FILE_NAME='forex-investimentos-backup.json';
 const GD_SCOPE='https://www.googleapis.com/auth/drive.file';
-const GD_CLIENT_ID_DEFAULT=''; // opcional: deixe fixo aqui se preferir não colar na tela
+const GD_CLIENT_ID_DEFAULT='205750722584-165ms2vfoo1h2s4ct348mfoguaftlk0h.apps.googleusercontent.com'; // ID público do cliente OAuth (não é segredo) — vem pronto em qualquer navegador; o ⚙️ ainda permite trocar
 let gdToken=null, gdTokenExp=0, gdTokenClient=null, gdBusy=false;
 
 const gdClientId = ()=> (localStorage.getItem(GD_CLIENT_ID_KEY)||GD_CLIENT_ID_DEFAULT||'').trim();
