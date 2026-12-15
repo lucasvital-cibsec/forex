@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora FOREX — PTAX / Lucro-Prejuízo do mês</title>
+<style>
+  /* Paleta do app: #0A0B0D · #17181D · #2B2E36 · #C9A93B (dourado) · #A9B0BD (cinza).
+     Verde/vermelho ficam fora da paleta de propósito: são o código de ganho/perda. */
+  :root{
+    --bg:#0A0B0D; --panel:#17181D; --panel2:#2B2E36; --line:rgba(169,176,189,.18);
+    --txt:#ECEEF2; --muted:#A9B0BD; --accent:#C9A93B; --accent2:#C9A93B; --on-accent:#0A0B0D;
+    --pos:#4CC38A; --neg:#E5646E; --warn:#C9A93B;
+  }
+  html{color-scheme:dark;scrollbar-color:#2B2E36 #0A0B0D}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+  header{padding:20px 28px;border-bottom:1px solid var(--accent);background:linear-gradient(90deg,#0A0B0D,#17181D)}
+  header h1{margin:0;font-size:20px;font-weight:600}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  main{max-width:1200px;margin:0 auto;padding:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:20px}
+  .card h2{margin:0 0 12px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:34px;text-align:center;cursor:pointer;transition:.15s;background:var(--panel)}
+  .drop.hover{border-color:var(--accent);background:var(--panel2)}
+  .drop b{color:var(--accent)}
+  .drop small{display:block;color:var(--muted);margin-top:8px}
+  .opts{display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin-top:14px}
+  .opt label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+  select,button,input[type=text],input[type=date]{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
+  input[type=date]{color-scheme:dark}
+  .inv-form{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  button{cursor:pointer}
+  select:focus,input:focus,button:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+  button.ghost:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+  button.primary:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:transparent}
+  button.mini{padding:4px 10px;font-size:12px}
+  .files{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:12px;display:flex;gap:8px;align-items:center}
+  .chip .rm{color:var(--neg);cursor:pointer;font-weight:700}
+  #status{margin-top:12px;color:var(--muted);font-size:13px;min-height:18px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .kpi .lbl{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .kpi .val{font-size:22px;font-weight:700;margin-top:6px}
+  .kpi .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .tabs{display:flex;gap:6px;margin:20px 0 0;flex-wrap:wrap}
+  .tab{padding:9px 16px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--panel);color:var(--muted);cursor:pointer}
+  .tab.active{background:var(--panel2);color:var(--accent);font-weight:600}
+  .tabpanel{display:none;background:var(--panel2);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:16px;overflow:auto}
+  .tabpanel.active{display:block}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;text-align:right;position:sticky;top:0;background:var(--panel2)}
+  th:first-child,td:first-child,td.l,th.l{text-align:left}
+  tr:hover td{background:rgba(201,169,59,.07)}
+  .pos{color:var(--pos)} .neg{color:var(--neg)} .muted{color:var(--muted)}
+  tfoot td{font-weight:700;border-top:2px solid var(--line)}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px;flex-wrap:wrap}
+  .flag{font-size:11px;color:var(--warn)}
+  .note{background:rgba(201,169,59,.07);border:1px solid rgba(201,169,59,.35);border-radius:10px;padding:12px 14px;color:var(--txt);font-size:12.5px;line-height:1.5}
+  .note b{color:var(--accent)}
+  a{color:var(--accent)}
+  .hidden{display:none!important}
+  .subtle{color:var(--muted);font-size:12px}
+  .badge{display:inline-block;background:var(--accent2);color:var(--on-accent);border-radius:5px;padding:1px 7px;font-size:10.5px;font-weight:700;vertical-align:middle}
+  .acctblock{border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+  .accthead{background:var(--panel);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .accthead .acctnums{font-size:12.5px}
+  .accthead:hover{background:var(--panel2)}
+  .chev{display:inline-block;width:14px;color:var(--accent);font-size:11px}
+  .vertag{background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:2px 9px;font-size:12px;font-weight:700;vertical-align:middle;margin-left:8px;letter-spacing:.4px}
+  .viewnav{display:flex;gap:8px;margin-bottom:20px}
+  .viewbtn{flex:1;max-width:280px;padding:13px 18px;font-size:15px;font-weight:600;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted);cursor:pointer;transition:.15s}
+  .viewbtn:hover{border-color:var(--accent)}
+  .viewbtn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:none;border-radius:0;background:transparent;color:var(--muted);padding:5px 12px;font-size:12px}
+  .seg button.on{background:var(--accent);color:var(--on-accent);font-weight:600}
+  .scrollx{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#2B2E36 transparent}
+  .acctblock table{font-size:12px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<header>
+  <h1>Calculadora FOREX &amp; Investimentos <span id="verTag" class="vertag"></span></h1>
+  <p>Imposto do FOREX (PTAX/Lei 14.754) e acompanhamento de investimentos · histórico salvo neste navegador · backup em arquivo</p>
+</header>
+<main>
+
+  <div class="viewnav">
+    <button id="navForex" class="viewbtn active" onclick="setView('forex')">🧾 Imposto FOREX</button>
+    <button id="navInvest" class="viewbtn" onclick="setView('invest')">💼 Investimentos</button>
+  </div>
+
+  <div class="card" style="padding:12px 16px">
+    <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px">
+        <b>☁️ Backup no Google Drive</b>
+        <span id="gdStatus" class="subtle">—</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button id="gdSaveBtn" class="ghost mini" onclick="gdSaveClick()">⬆ Salvar no Drive</button>
+        <button id="gdLoadBtn" class="ghost mini" onclick="gdLoadClick()">⬇ Carregar do Drive</button>
+        <button class="ghost mini" onclick="gdToggleCfg()" title="Configurar">⚙️</button>
+      </div>
+    </div>
+    <div id="gdCfg" class="hidden" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+      <label class="subtle">ID do cliente OAuth do Google (criado por você no Google Cloud — passo a passo no README)</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:5px">
+        <input type="text" id="gdClientId" placeholder="000000000000-xxxxxxxx.apps.googleusercontent.com" style="flex:1;min-width:300px">
+        <button class="ghost mini" onclick="gdSaveClientId()">Salvar ID</button>
+      </div>
+      <div class="subtle" style="margin-top:8px">O ID não é secreto (fica visível no app), mas é seu — guardado só neste navegador. O app usa o escopo <code>drive.file</code>: ele enxerga <b>apenas o arquivo de backup que ele mesmo cria</b>, nunca o resto do seu Drive.</div>
+    </div>
+  </div>
+
+  <div id="viewForex">
+
+  <div class="card">
+    <div id="drop" class="drop">
+      <b>Clique ou arraste os extratos aqui</b>
+      <small>Arquivos <code>.htm</code> / <code>.html</code> (MT4/MT5) ou <code>.csv</code> (Closed Trades Report) · pode soltar vários · o histórico fica salvo neste navegador</small>
+      <input id="fileInput" type="file" accept=".htm,.html,.csv" multiple class="hidden">
+    </div>
+    <div id="files" class="files"></div>
+
+    <div class="opts">
+      <div class="opt">
+        <label>Conta em centavos (USC)</label>
+        <select id="centAcct">
+          <option value="auto" selected>Automático (detectar USC/USD)</option>
+          <option value="cent">Sim, dividir por 100</option>
+          <option value="usd">Não, valores já em USD</option>
+        </select>
+      </div>
+      <div class="opt">
+        <label>PTAX para conversão</label>
+        <select id="ptaxType">
+          <option value="venda" selected>Venda (fechamento)</option>
+          <option value="compra">Compra (fechamento)</option>
+        </select>
+      </div>
+      <div class="opt">
+        <label>Alíquota IR (Lei 14.754)</label>
+        <select id="rate">
+          <option value="0.15" selected>15%</option>
+          <option value="0">0% (só gerencial)</option>
+        </select>
+      </div>
+      <div class="opt" style="align-self:flex-end">
+        <button id="calcBtn" class="primary" disabled>Importar e calcular</button>
+      </div>
+    </div>
+    <div id="status"></div>
+    <div style="margin-top:10px">
+      <button class="ghost mini" onclick="document.getElementById('histInput').click()">Restaurar histórico de um backup (.json)</button>
+      <input id="histInput" type="file" accept=".json,application/json" class="hidden">
+    </div>
+  </div>
+
+  <div id="historyCard" class="card hidden">
+    <h2 style="cursor:pointer;user-select:none" onclick="toggleHistory()" title="Clique para expandir/recolher">
+      <span><span class="chev" id="histChev">▾</span> Histórico de relatórios importados <span class="subtle" id="histCount" style="font-weight:normal"></span></span>
+      <span style="display:flex;gap:6px" onclick="event.stopPropagation()">
+        <button class="ghost mini" onclick="exportHistory()">Exportar backup</button>
+        <button class="ghost mini" onclick="clearHistory()">Limpar histórico</button>
+      </span>
+    </h2>
+    <div id="historyBody">
+      <div class="subtle" style="margin-bottom:10px">Salvo apenas neste navegador. Se limpar os dados do navegador ou trocar de computador, use <b>Exportar backup</b> para guardar um arquivo e depois <b>Restaurar histórico</b> para recarregar.</div>
+      <table id="tblHistory"></table>
+    </div>
+  </div>
+
+  <div id="results" class="hidden">
+    <div id="overlapWarn" class="note hidden" style="margin-bottom:16px"></div>
+    <div class="card">
+      <div class="toolbar" style="margin-bottom:14px">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <span class="subtle">Visão geral do período importado</span>
+          <label class="subtle">Ano <select id="globalYear" onchange="onGlobalYear()"><option value="">Todos os anos</option></select></label>
+        </div>
+        <button class="primary" onclick="exportXLSX()">⬇ Exportar tudo para Excel</button>
+      </div>
+      <div class="cards" id="kpis"></div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="mensal">Resumo mensal</div>
+      <div class="tab" data-tab="conta">Por conta</div>
+      <div class="tab" data-tab="analise">Análises</div>
+      <div class="tab" data-tab="ir">Apuração IR (anual)</div>
+      <div class="tab" data-tab="ops">Operações</div>
+    </div>
+
+    <div class="tabpanel active" id="panel-mensal">
+      <div class="toolbar">
+        <div class="subtle">Resultado líquido (Lucro + Comissão + Swap + Taxas) por mês — <b>todas as contas somadas</b> — convertido pelo PTAX do dia de cada fechamento.</div>
+        <button class="ghost" onclick="exportCSV('mensal')">Exportar CSV</button>
+      </div>
+      <table id="tblMensal"></table>
+    </div>
+
+    <div class="tabpanel" id="panel-conta">
+      <div class="toolbar">
+        <div class="subtle">Resultado <b>separado por conta</b>, com detalhamento mensal.</div>
+        <div style="display:flex;gap:6px">
+          <button class="ghost mini" onclick="expandAllConta()">Expandir todas</button>
+          <button class="ghost mini" onclick="collapseAllConta()">Recolher todas</button>
+          <button class="ghost mini" onclick="exportCSV('conta')">Exportar CSV</button>
+        </div>
+      </div>
+      <div id="panel-conta-body"></div>
+    </div>
+
+    <div class="tabpanel" id="panel-analise">
+      <div class="toolbar">
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <span class="subtle">Filtrar:</span>
+          <label class="subtle">Conta <select id="anaAcct" onchange="renderAnalise()"><option value="">Todas</option></select></label>
+          <label class="subtle">Ano <select id="anaYear" onchange="renderAnalise()"><option value="">Todos</option></select></label>
+        </div>
+        <button class="ghost" onclick="exportCSV('analise')">Exportar CSV</button>
+      </div>
+      <div class="subtle" style="margin:-4px 0 12px">Indicadores baseados no resultado líquido em USD (moeda-base da conta).</div>
+      <div id="analiseKpis" class="cards" style="margin-bottom:16px"></div>
+      <div id="analiseChart" style="margin-bottom:16px"></div>
+      <div id="analiseInsights" class="note" style="margin-bottom:18px"></div>
+      <h3 style="font-size:13px;margin:8px 0;color:var(--muted)">Métricas por mês</h3>
+      <table id="tblAnalise"></table>
+      <h3 style="font-size:13px;margin:20px 0 8px;color:var(--muted)">Desempenho por ativo</h3>
+      <table id="tblSymbols"></table>
+    </div>
+
+    <div class="tabpanel" id="panel-ir">
+      <div class="toolbar">
+        <div class="subtle">Apuração anual — aplicação financeira no exterior (total de todas as contas).</div>
+        <button class="ghost" onclick="exportCSV('ir')">Exportar CSV</button>
+      </div>
+      <table id="tblIR"></table>
+      <div class="note" style="margin-top:16px">
+        <b>⚠️ Aviso fiscal.</b> Este cálculo segue a <b>Lei 14.754/2023</b> (rendimentos de aplicações financeiras no exterior),
+        apurados de forma <b>anual</b> na Declaração de Ajuste Anual (DIRPF), com alíquota de <b>15%</b> e compensação de perdas
+        dentro do ano. A conversão de cada operação usa o <b>PTAX (boletim de fechamento)</b> do dia do encerramento; quando não há
+        cotação (fim de semana/feriado) usa-se o último dia útil anterior. <b>É uma estimativa</b> — confirme o enquadramento e a
+        forma de declaração com seu contador antes de recolher qualquer imposto.
+      </div>
+    </div>
+
+    <div class="tabpanel" id="panel-ops">
+      <div class="toolbar">
+        <div>
+          <label class="subtle" for="fAcct">Conta: </label>
+          <select id="fAcct" onchange="renderOps()"><option value="">Todas</option></select>
+        </div>
+        <button class="ghost" onclick="exportCSV('ops')">Exportar CSV</button>
+      </div>
+      <table id="tblOps"></table>
+    </div>
+  </div>
+
+  </div><!-- /viewForex -->
+
+  <div id="viewInvest" class="hidden">
+
+  <div id="invCard" class="card">
+    <h2>💼 Investimentos — saldos e rentabilidade
+      <span class="subtle" style="font-weight:normal">salvo neste navegador · incluído no backup</span>
+    </h2>
+    <div class="inv-form">
+      <div class="opt"><label>Data</label><input type="date" id="invDate"></div>
+      <div class="opt"><label>Conta</label><select id="invAcct"></select></div>
+      <div class="opt"><label>Tipo</label>
+        <select id="invType">
+          <option value="saldo">Saldo — apura rentabilidade</option>
+          <option value="aporte">Aporte — não conta como ganho</option>
+          <option value="resgate">Resgate — não conta como perda</option>
+        </select>
+      </div>
+      <div class="opt"><label>Valor</label><input type="text" id="invValue" placeholder="0,00" style="width:130px"></div>
+      <button class="primary" onclick="addInvEntry()">Adicionar</button>
+    </div>
+    <div id="invMsg" class="subtle" style="min-height:16px;margin-top:8px"></div>
+    <div class="cards" id="invKpis" style="margin:14px 0"></div>
+    <div id="invBlocks"></div>
+    <div id="invArchived"></div>
+    <div class="subtle" style="margin:12px 0 10px">💡 A rentabilidade só é apurada quando você registra um <b>Saldo</b> novo: ganho = saldo − (saldo anterior + aportes − resgates do período). Lançamentos <b>na mesma data</b> seguem a <b>ordem em que você digitou</b> (marcada como 1º, 2º, 3º… na tabela) — use as setas ▲▼ se precisar corrigir a sequência.</div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px">
+      <div class="opt"><label>Nova conta</label><input type="text" id="invNewName" placeholder="nome da conta" style="width:170px"></div>
+      <div class="opt"><label>Moeda</label><select id="invNewCur"><option value="BRL">R$ (real)</option><option value="USD">US$ (dólar)</option></select></div>
+      <button class="ghost mini" onclick="addInvAccount()">Criar conta</button>
+    </div>
+  </div>
+
+  <div id="invAnalysisCard" class="card hidden">
+    <h2>📊 Análises dos investimentos
+      <span class="subtle" style="font-weight:normal">baseadas nos saldos que você lançou</span>
+    </h2>
+    <div class="cards" id="invAnaKpis" style="margin-bottom:14px"></div>
+
+    <div class="toolbar" style="margin:18px 0 8px">
+      <h3 style="font-size:13px;margin:0;color:var(--muted)">Rendimento mensal por conta</h3>
+      <div class="seg" id="invYieldSeg">
+        <button data-m="BRL" onclick="setInvYieldCur('BRL')">R$</button>
+        <button data-m="USD" onclick="setInvYieldCur('USD')">US$</button>
+        <button data-m="native" onclick="setInvYieldCur('native')">Moeda da conta</button>
+      </div>
+    </div>
+    <div class="scrollx"><table id="tblInvYield"></table></div>
+    <div id="invYieldNote" class="subtle" style="margin:8px 0 12px"></div>
+    <div id="invYieldChart" class="scrollx" style="margin-bottom:6px"></div>
+
+    <h3 style="font-size:13px;margin:18px 0 8px;color:var(--muted)">Risco e consistência por conta</h3>
+    <div class="scrollx"><table id="tblInvRisk"></table></div>
+    <div id="invRiskNote" class="subtle" style="margin:8px 0 6px"></div>
+
+    <h3 style="font-size:13px;margin:18px 0 8px;color:var(--muted)">Evolução do patrimônio (R$, mês a mês)</h3>
+    <div id="invAnaChart" style="margin-bottom:14px;overflow-x:auto"></div>
+    <div id="invAnaInsights" class="note" style="margin-bottom:16px"></div>
+    <h3 style="font-size:13px;margin:14px 0 8px;color:var(--muted)">Alocação por conta</h3>
+    <div class="scrollx"><table id="tblInvAlloc"></table></div>
+  </div>
+
+  </div><!-- /viewInvest -->
+
+</main>
+
+<script>
+// ---------- estado ----------
+const APP_VERSION = '2.7.0'; // atualizar a cada release (ver changelog no README)
+const VIEW_KEY = 'forexViewV1';
+const HIST_COLLAPSE_KEY = 'forexHistCollV1';
+const state = { pending: [], reports: {}, trades: [], byMonth: [], byYear: [], byAccount: [], rate: 0.15, globalYear:'', contaCollapsed:new Set(), inv:null, invPtax:null, invCollapsed:new Set() };
+const PTAX_CACHE_KEY = 'ptaxCacheV2';
+const REPORTS_KEY = 'forexReportsV1';
+const SECTIONS_MT5 = ['Posições','Ordens','Transações','Posições Abertas','Resultados'];
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+
+// ---------- utilitários ----------
+const brl = v => v==null||isNaN(v) ? '—' : v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const usd = v => v==null||isNaN(v) ? '—' : v.toLocaleString('pt-BR',{style:'currency',currency:'USD'});
+const num = v => v==null||isNaN(v) ? '—' : v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cls = v => v<0 ? 'neg' : (v>0 ? 'pos' : 'muted');
+function parseNum(s){ if(s==null) return NaN; s=String(s).replace(/ /g,'').replace(/\s/g,'').replace(/,/g,''); if(s==='') return NaN; return parseFloat(s); }
+const isDateTime = s => /^\d{4}[.\-]\d{2}[.\-]\d{2}(\s+|T)\d{2}:\d{2}:\d{2}$/.test((s||'').trim()); // aceita . (MT), - (CSV) e ISO com T
+// padroniza qualquer data/hora para "AAAA.MM.DD HH:MM:SS" (formato do MT) — ordenação correta entre formatos
+const normDT = s => (s||'').trim().replace(/^(\d{4})[.\-](\d{2})[.\-](\d{2})(?:\s+|T)/, '$1.$2.$3 ');
+const dateKey = dt => (dt||'').trim().slice(0,10).replace(/\./g,'-'); // YYYY.MM.DD ou YYYY-MM-DD -> YYYY-MM-DD
+const monthLabel = mk => { const [y,m]=mk.split('-'); return MESES[+m-1]+'/'+y; };
+function periodLabel(months){ return months.length===1 ? monthLabel(months[0]) : monthLabel(months[0])+' a '+monthLabel(months[months.length-1]); }
+const fmtDateTime = iso => { try{ return new Date(iso).toLocaleString('pt-BR'); }catch(e){ return iso; } };
+function hashTrades(trades){
+  const sig = trades.map(t=>t.ticket+':'+t.profit+':'+t.commission+':'+t.swap+':'+t.closeTime).sort().join('|');
+  let h=0; for(let i=0;i<sig.length;i++){ h=(Math.imul(h,31)+sig.charCodeAt(i))|0; } return (h>>>0).toString(16);
+}
+
+// ---------- leitura de arquivo com detecção de encoding ----------
+function readFile(file){
+  return new Promise((res,rej)=>{
+    const fr = new FileReader();
+    fr.onerror = () => rej(fr.error);
+    fr.onload = () => {
+      const buf = new Uint8Array(fr.result);
+      let enc = 'utf-8';
+      if(buf[0]===0xFF && buf[1]===0xFE) enc='utf-16le';
+      else if(buf[0]===0xFE && buf[1]===0xFF) enc='utf-16be';
+      else if(buf[0]===0xEF && buf[1]===0xBB && buf[2]===0xBF) enc='utf-8';
+      if(enc==='utf-8'){
+        let nul=0, lim=Math.min(buf.length,600);
+        for(let i=0;i<lim;i++) if(buf[i]===0) nul++;
+        if(nul>lim*0.2) enc='utf-16le'; // UTF-16 sem BOM (bytes NUL intercalados)
+      }
+      let text;
+      try { text = new TextDecoder(enc,{fatal:false}).decode(buf); }
+      catch(e){ text = new TextDecoder('windows-1252').decode(buf); }
+      res(text);
+    };
+    fr.readAsArrayBuffer(file);
+  });
+}
+
+// ---------- parsing ----------
+function parseStatement(html, fileName){
+  // CSV de ordens fechadas com cabeçalho "ticket,opening_time_utc,closing_time_utc,..." (nova corretora)
+  if(/^﻿?\s*ticket\s*,[^\n]*closing_time/i.test(html))
+    return parseCSVClosedOrders(html, fileName);
+  // CSV (ex.: "Closed Trades Report" da VT Markets) — detecta antes de tentar HTML
+  if(/Order Number\s*,\s*Account/i.test(html) || /Closed Trades Report for/i.test(html) ||
+     (/\.csv$/i.test(fileName||'') && html.indexOf('<')<0))
+    return parseCSV(html, fileName);
+  const doc = new DOMParser().parseFromString(html,'text/html');
+  const bodyText = doc.body ? doc.body.textContent : '';
+  if(/Closed Transactions/i.test(bodyText)) return parseMT4(doc, fileName);
+  if(/Posiç/i.test(bodyText) || /Histórico de Negocia/i.test(bodyText)) return parseMT5(doc, fileName);
+  throw new Error('Formato não reconhecido em "'+fileName+'". Esperado extrato MT4 ("Closed Transactions"), MT5 ("Posições"), CSV "Closed Trades Report" ou CSV de ordens fechadas ("ticket,opening_time_utc,...").');
+}
+
+// CSV de ordens fechadas: ticket,opening_time_utc,closing_time_utc,type,lots,...,symbol,...,commission,swap,profit,...
+// Não traz o número da conta (vem do nome do arquivo) nem a moeda (símbolos com sufixo "c" = conta cent/USC).
+function parseCSVClosedOrders(text, fileName){
+  const lines=text.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim()!=='');
+  const header=csvSplit(lines[0]).map(h=>h.trim().toLowerCase());
+  const col=n=>header.indexOf(n);
+  const iTic=col('ticket'), ioT=col('opening_time_utc'), icT=col('closing_time_utc'), iType=col('type'),
+        iLot=col('lots'), iSym=col('symbol'), ioP=col('opening_price'), icP=col('closing_price'),
+        iCom=col('commission'), iSwap=col('swap'), iPL=col('profit');
+  if(icT<0 || iPL<0 || iType<0 || iTic<0) throw new Error('CSV "'+fileName+'": faltam colunas essenciais (ticket / closing_time_utc / type / profit).');
+  const account=((fileName||'').match(/(\d{5,})/)||[])[1];
+  if(!account) throw new Error('CSV "'+fileName+'": esse formato não traz o número da conta. Renomeie o arquivo começando pelo número da conta (ex.: "6163129540 setembro.csv") e importe de novo.');
+  const raw=[];
+  for(let r=1;r<lines.length;r++){
+    const f=csvSplit(lines[r]); if(f.length<=icT) continue;
+    const type=(f[iType]||'').trim().toLowerCase();
+    if(type!=='buy' && type!=='sell') continue;           // ignora depósitos/saques/ajustes
+    if(!isDateTime(f[icT])) continue;
+    raw.push({f,type});
+  }
+  const syms=raw.map(x=>(x.f[iSym]||'').trim()).filter(Boolean);
+  const cent = syms.length>0 && syms.filter(s=>/c$/.test(s)).length >= syms.length/2; // ex.: XAUUSDc
+  const currency = cent ? 'USC' : 'USD';
+  const trades=raw.map(({f,type})=>({ account, platform:'CSV', currency,
+    ticket:(f[iTic]||'').trim(), symbol:(f[iSym]||'').trim(), type,
+    openTime:normDT(f[ioT]), closeTime:normDT(f[icT]),
+    volume:parseNum(f[iLot]), priceOpen:parseNum(f[ioP]), priceClose:parseNum(f[icP]),
+    commission:(iCom>=0?parseNum(f[iCom])||0:0), taxes:0,
+    swap:(iSwap>=0?parseNum(f[iSwap])||0:0), profit:parseNum(f[iPL])||0 }));
+  return {account, platform:'CSV', currency, trades, balanceOps:[], endBalance:null, accountFromFileName:true};
+}
+
+// divide uma linha CSV respeitando aspas
+function csvSplit(line){
+  const out=[]; let cur='', q=false;
+  for(let i=0;i<line.length;i++){ const c=line[i];
+    if(q){ if(c==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else { if(c==='"') q=true; else if(c===','){ out.push(cur); cur=''; } else cur+=c; }
+  }
+  out.push(cur); return out;
+}
+
+function parseCSV(text, fileName){
+  const lines = text.split(/\r?\n/).filter(l=>l.trim()!=='');
+  const hi = lines.findIndex(l=>/Order Number\s*,/i.test(l));
+  if(hi<0) throw new Error('CSV "'+fileName+'": cabeçalho "Order Number,..." não encontrado.');
+  const header = csvSplit(lines[hi]).map(h=>h.trim().toLowerCase());
+  const col = (...names)=>{ for(const nm of names){ const i=header.findIndex(h=>h===nm||h.startsWith(nm)); if(i>=0) return i; } return -1; };
+  const iTic=col('order number'), iAcc=col('account'), iSym=col('trading instrument','symbol','instrument'),
+        iType=col('order type','type'), iLot=col('lot','volume'), ioP=col('opening price'), ioT=col('opening time'),
+        icP=col('closing price'), icT=col('closing time'), iFee=col('fee'), iTax=col('tax'),
+        iCom=col('commission'), iSwap=col('swap'), iPL=col('p/l','profit');
+  if(icT<0 || iPL<0 || iType<0) throw new Error('CSV "'+fileName+'": faltam colunas essenciais (Closing Time / P/L / Order Type).');
+  const trades=[];
+  for(let r=hi+1;r<lines.length;r++){
+    const f=csvSplit(lines[r]); if(f.length<=icT) continue;
+    const type=(f[iType]||'').trim().toLowerCase();
+    if(type!=='buy' && type!=='sell') continue;           // ignora depósitos/balance
+    if(!isDateTime(f[icT])) continue;                      // precisa de data de fechamento válida
+    trades.push({ account:(f[iAcc]||'').trim(), platform:'CSV', currency:'USC',
+      ticket:(f[iTic]||'').trim(), symbol:(f[iSym]||'').trim(), type,
+      openTime:(f[ioT]||'').trim(), closeTime:(f[icT]||'').trim(),
+      volume:parseNum(f[iLot]), priceOpen:parseNum(f[ioP]), priceClose:parseNum(f[icP]),
+      commission:(iFee>=0?parseNum(f[iFee])||0:0)+(iCom>=0?parseNum(f[iCom])||0:0),
+      taxes:(iTax>=0?parseNum(f[iTax])||0:0),
+      swap:(iSwap>=0?parseNum(f[iSwap])||0:0),
+      profit:parseNum(f[iPL])||0 });
+  }
+  const account = (trades[0]&&trades[0].account) || (text.match(/Closed Trades Report for \[?(\w+)\]?/)||[])[1] || fileName;
+  trades.forEach(t=>{ if(!t.account) t.account=account; });
+  return {account, platform:'CSV', currency:'USC', trades, balanceOps:[], endBalance:null}; // CSV não traz transferências
+}
+function detectCurrency(text){
+  const m = text.match(/Currency:\s*([A-Z]{3})/) || text.match(/\(([A-Z]{3}),/);
+  return m ? m[1] : null;
+}
+function parseMT4(doc, fileName){
+  const text = doc.body.textContent;
+  const acc = (text.match(/Account:\s*(\d+)/)||[])[1] || fileName;
+  const cur = detectCurrency(text) || 'USC';
+  const trades = [], balanceOps = [];
+  doc.querySelectorAll('tr').forEach(tr=>{
+    const td = tr.querySelectorAll('td');
+    // linhas de depósito/transferência (type=balance): ticket, hora, 'balance', descrição, valor
+    if(td.length>=5 && td.length<14){
+      const t3 = td[2] ? td[2].textContent.trim().toLowerCase() : '';
+      if(t3==='balance' && isDateTime(td[1].textContent)){
+        const amount = parseNum(td[td.length-1].textContent);
+        if(!isNaN(amount)) balanceOps.push({id:td[0].textContent.trim(), datetime:td[1].textContent.trim(), amount, desc:td[3].textContent.trim()});
+      }
+      return;
+    }
+    if(td.length < 14) return;
+    const type = td[2].textContent.trim().toLowerCase();
+    if(type!=='buy' && type!=='sell') return;
+    if(!isDateTime(td[8].textContent)) return;
+    trades.push({ account:acc, platform:'MT4', currency:cur,
+      ticket:td[0].textContent.trim(), symbol:td[4].textContent.trim(), type,
+      openTime:td[1].textContent.trim(), closeTime:td[8].textContent.trim(),
+      volume:parseNum(td[3].textContent), priceOpen:parseNum(td[5].textContent), priceClose:parseNum(td[9].textContent),
+      commission:parseNum(td[10].textContent)||0, taxes:parseNum(td[11].textContent)||0,
+      swap:parseNum(td[12].textContent)||0, profit:parseNum(td[13].textContent)||0 });
+  });
+  const mBal = text.match(/Balance:\s*([-\d\s.,]+)/); // resumo "Balance: 99 663.19"
+  const endBalance = mBal ? parseNum(mBal[1]) : null;
+  return {account:acc, platform:'MT4', currency:cur, trades, balanceOps, endBalance};
+}
+function parseMT5(doc, fileName){
+  const text = doc.body.textContent;
+  const acc = (text.match(/Conta:\s*(\d+)/)||text.match(/(\d{6,})\s*\(/)||[])[1] || fileName;
+  const cur = detectCurrency(text) || 'USC';
+  const trades = [], balanceOps = [];
+  let section = '', endBalance = null;
+  doc.querySelectorAll('tr').forEach(tr=>{
+    const t = tr.textContent.trim();
+    if(SECTIONS_MT5.includes(t)){ section = t; return; }
+    // Transações: depósitos/transferências (type=balance) e saldo corrente (âncora)
+    if(section === 'Transações'){
+      const td = Array.from(tr.querySelectorAll('td')).filter(c=>!c.classList.contains('hidden'));
+      if(td.length===14 && isDateTime(td[0].textContent)){
+        const saldoRow = parseNum(td[12].textContent);
+        if(!isNaN(saldoRow)) endBalance = saldoRow; // última linha = saldo final do relatório
+        if(td[3].textContent.trim().toLowerCase()==='balance'){
+          const amount = parseNum(td[11].textContent);
+          if(!isNaN(amount)) balanceOps.push({id:td[1].textContent.trim(), datetime:td[0].textContent.trim(), amount, desc:td[13].textContent.trim()});
+        }
+      }
+      return;
+    }
+    if(section !== 'Posições') return;
+    const td = Array.from(tr.querySelectorAll('td')).filter(c=>!c.classList.contains('hidden'));
+    if(td.length !== 13) return;
+    const type = td[3].textContent.trim().toLowerCase();
+    if(type!=='buy' && type!=='sell') return;
+    if(!isDateTime(td[0].textContent) || !isDateTime(td[8].textContent)) return;
+    trades.push({ account:acc, platform:'MT5', currency:cur,
+      ticket:td[1].textContent.trim(), symbol:td[2].textContent.trim(), type,
+      openTime:td[0].textContent.trim(), closeTime:td[8].textContent.trim(),
+      volume:parseNum(td[4].textContent), priceOpen:parseNum(td[5].textContent), priceClose:parseNum(td[9].textContent),
+      commission:parseNum(td[10].textContent)||0, taxes:0,
+      swap:parseNum(td[11].textContent)||0, profit:parseNum(td[12].textContent)||0 });
+  });
+  return {account:acc, platform:'MT5', currency:cur, trades, balanceOps, endBalance};
+}
+
+// ---------- PTAX (Banco Central) ----------
+function loadCache(){ try{ return JSON.parse(localStorage.getItem(PTAX_CACHE_KEY))||{}; }catch(e){ return {}; } }
+function saveCache(c){ try{ localStorage.setItem(PTAX_CACHE_KEY, JSON.stringify(c)); }catch(e){} }
+const usDate = iso => { const [y,m,d]=iso.split('-'); return `${m}-${d}-${y}`; };
+function addDays(iso,n){ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+async function fetchPtaxRange(minIso, maxIso){
+  const di = usDate(addDays(minIso,-12)), df = usDate(maxIso);
+  const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@dataInicial='${di}'&@dataFinalCotacao='${df}'&$format=json&$orderby=dataHoraCotacao`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('BCB retornou HTTP '+r.status);
+  const j = await r.json();
+  const map = {};
+  (j.value||[]).forEach(row=>{ map[row.dataHoraCotacao.slice(0,10)] = { compra:row.cotacaoCompra, venda:row.cotacaoVenda }; });
+  return map;
+}
+function resolvePtax(iso, cache){
+  for(let i=0;i<12;i++){ const d = addDays(iso,-i); if(cache[d]) return { date:d, fallback:i>0, ...cache[d] }; }
+  return null;
+}
+
+// ---------- persistência do histórico ----------
+// Relatórios ficam no IndexedDB (banco local do navegador, centenas de MB).
+// O localStorage tem teto de ~5 MB e estourou com o histórico de relatórios (v2.5.2).
+const IDB_NAME='forexAppV1', IDB_STORE='kv';
+let idbConn=null;
+function idbOpen(){
+  if(idbConn) return Promise.resolve(idbConn);
+  return new Promise((res,rej)=>{
+    if(!window.indexedDB) return rej(new Error('IndexedDB indisponível neste navegador'));
+    const r=indexedDB.open(IDB_NAME,1);
+    r.onupgradeneeded=()=>r.result.createObjectStore(IDB_STORE);
+    r.onsuccess=()=>{ idbConn=r.result; res(idbConn); };
+    r.onerror=()=>rej(r.error);
+  });
+}
+async function idbGet(key){
+  const db=await idbOpen();
+  return new Promise((res,rej)=>{ const q=db.transaction(IDB_STORE,'readonly').objectStore(IDB_STORE).get(key);
+    q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); });
+}
+async function idbSet(key,val){
+  const db=await idbOpen();
+  return new Promise((res,rej)=>{ const tx=db.transaction(IDB_STORE,'readwrite'); tx.objectStore(IDB_STORE).put(val,key);
+    tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error||new Error('gravação abortada')); });
+}
+async function loadReports(){
+  try{
+    let v=await idbGet(REPORTS_KEY);
+    if(v==null){ // migração: relatórios salvos no localStorage por versões anteriores
+      const ls=localStorage.getItem(REPORTS_KEY);
+      if(ls){ v=JSON.parse(ls); await idbSet(REPORTS_KEY,v); localStorage.removeItem(REPORTS_KEY); }
+    }
+    state.reportsStore='idb';
+    return v||{};
+  }catch(e){
+    state.reportsStore='ls'; // sem IndexedDB: volta ao localStorage
+    try{ return JSON.parse(localStorage.getItem(REPORTS_KEY))||{}; }catch(_){ return {}; }
+  }
+}
+async function persistReports(){
+  if(state.reportsStore!=='ls'){
+    try{ await idbSet(REPORTS_KEY, state.reports); return true; }catch(e){ /* tenta o localStorage abaixo */ }
+  }
+  try{ localStorage.setItem(REPORTS_KEY, JSON.stringify(state.reports)); return true; }
+  catch(e){
+    alert('Não foi possível salvar o histórico: '+e.message+
+      '\n\nOs dados continuam abertos nesta tela, mas não ficaram gravados. Use "Exportar backup" antes de fechar a página.');
+    return false;
+  }
+}
+
+// ---------- cálculo ----------
+function divisor(currency){
+  const mode = document.getElementById('centAcct').value;
+  if(mode==='cent') return 100;
+  if(mode==='usd') return 1;
+  return (currency||'').toUpperCase()==='USC' ? 100 : 1;
+}
+
+// importa os arquivos pendentes para o histórico (com checagem de duplicado)
+async function importPending(){
+  const status = document.getElementById('status');
+  for(const file of state.pending.slice()){
+    let parsed;
+    try{ parsed = parseStatement(await readFile(file), file.name); }
+    catch(e){ alert('Erro em "'+file.name+'": '+e.message); continue; }
+    if(parsed.trades.length===0){ alert('"'+file.name+'": nenhuma operação fechada encontrada.'); continue; }
+    // formato sem número da conta dentro do arquivo: confirma o número tirado do nome do arquivo
+    if(parsed.accountFromFileName){
+      const known=[...new Set(Object.values(state.reports).map(x=>x.account))];
+      const resp=prompt('"'+file.name+'" não traz o número da conta; ele foi lido do nome do arquivo.\n'+
+        'Confirme ou corrija o número da conta:'+(known.length?'\n(contas já importadas: '+known.join(', ')+')':''), parsed.account);
+      if(resp===null) continue; // cancelou: não importa este arquivo
+      const acc=resp.trim();
+      if(!/^[A-Za-z0-9]{3,}$/.test(acc)){ alert('"'+file.name+'": número de conta inválido. Arquivo não importado.'); continue; }
+      parsed.account=acc; parsed.trades.forEach(t=>t.account=acc);
+    }
+    const months = [...new Set(parsed.trades.map(t=>dateKey(t.closeTime).slice(0,7)))].sort();
+    const key = parsed.account+'|'+parsed.platform+'|'+months.join(',');
+    const hash = hashTrades(parsed.trades);
+    const rep = { key, account:parsed.account, platform:parsed.platform, currency:parsed.currency,
+                  months, periodLabel:periodLabel(months), fileName:file.name,
+                  importedAt:new Date().toISOString(), hash, trades:parsed.trades };
+    // aviso de sobreposição de período com OUTRO relatório da mesma conta
+    const overlapWith = Object.values(state.reports).filter(r=> r.key!==key && r.account===rep.account && r.months.some(m=>months.includes(m)));
+    if(overlapWith.length){
+      const mm = [...new Set(overlapWith.flatMap(r=>r.months.filter(m=>months.includes(m))))].sort().map(monthLabel).join(', ');
+      if(!confirm('⚠️ Sobreposição de período.\n\nJá existe relatório da conta '+rep.account+' cobrindo: '+mm+'.\n\n'+
+        'Operações repetidas (mesmo ticket) serão contadas UMA única vez. Ainda assim, confira se estes não são períodos que deveriam estar em relatórios separados.\n\nImportar mesmo assim?')) continue;
+    }
+    const ex = state.reports[key];
+    if(ex){
+      const same = ex.hash===hash;
+      const msg = 'Já existe um relatório da conta '+rep.account+' ('+rep.platform+') — período '+rep.periodLabel+
+        ',\nimportado em '+fmtDateTime(ex.importedAt)+'.\n\n'+
+        (same ? 'O conteúdo é IDÊNTICO ao já importado.'
+              : 'O conteúdo é DIFERENTE (operações: '+ex.trades.length+' → '+rep.trades.length+').')+
+        '\n\nDeseja sobrescrever?';
+      if(!confirm(msg)) continue;
+    }
+    state.reports[key] = rep;
+  }
+  state.pending = [];
+  renderPending();
+  await persistReports();
+  renderHistory();
+  await computeAll();
+}
+
+// recalcula tudo a partir do histórico salvo
+async function computeAll(){
+  const status = document.getElementById('status');
+  const ptaxType = document.getElementById('ptaxType').value;
+  const rate = parseFloat(document.getElementById('rate').value);
+  const reps = Object.values(state.reports);
+  if(reps.length===0){ document.getElementById('results').classList.add('hidden'); status.textContent=''; return; }
+
+  let all = [];
+  // datas padronizadas (AAAA.MM.DD HH:MM:SS) para ordenar certo entre MT4/MT5/CSVs de formatos diferentes
+  reps.forEach(r=> all = all.concat(r.trades.map(t=>Object.assign({}, t, {openTime:normDT(t.openTime), closeTime:normDT(t.closeTime)}))));
+
+  // MÁXIMO DE REVISÃO: nunca contar a mesma operação (conta+ticket) duas vezes,
+  // mesmo que apareça em relatórios com períodos sobrepostos.
+  const seen=new Set(); let dup=0; const uniq=[];
+  all.forEach(t=>{ const k=t.account+'|'+t.ticket; if(seen.has(k)){ dup++; return; } seen.add(k); uniq.push(t); });
+  all = uniq; state.dupRemoved = dup;
+
+  // detecta meses cobertos por mais de um relatório da mesma conta (para aviso)
+  const cov={};
+  reps.forEach(r=> r.months.forEach(m=>{ const k=r.account+' '+m; (cov[k] ||= 0); cov[k]++; }));
+  state.overlaps = Object.entries(cov).filter(([,c])=>c>1)
+    .map(([k])=>{ const [acc,m]=k.split(' '); return 'conta '+acc+' ('+monthLabel(m)+')'; });
+
+  const dates = all.map(t=>dateKey(t.closeTime)).sort();
+  const minIso = dates[0], maxIso = dates[dates.length-1];
+  let cache = loadCache();
+  status.textContent = `Buscando PTAX no Banco Central (${minIso} a ${maxIso})…`;
+  try{ cache = Object.assign(cache, await fetchPtaxRange(minIso, maxIso)); saveCache(cache); }
+  catch(e){ status.innerHTML = `<span class="neg">Sem PTAX (${e.message}). Mostrando valores em USD; recalcule quando houver internet.</span>`; }
+
+  all.forEach(t=>{
+    const div = divisor(t.currency);
+    t.netForeign = t.profit + t.commission + t.swap + t.taxes;
+    t.netUSD = t.netForeign / div;
+    t.grossUSD = t.profit / div;
+    t.costUSD = (t.commission + t.swap + t.taxes) / div;
+    const p = resolvePtax(dateKey(t.closeTime), cache);
+    if(p){ t.ptax = ptaxType==='compra'?p.compra:p.venda; t.ptaxDate=p.date; t.ptaxFallback=p.fallback; t.netBRL = t.netUSD*t.ptax; }
+    else { t.ptax=null; t.netBRL=null; }
+  });
+
+  // agregações
+  const monthMap={}, yearMap={}, acctMap={};
+  all.forEach(t=>{
+    const mk = dateKey(t.closeTime).slice(0,7), yk = mk.slice(0,4);
+    const add = (o)=>{ o.n++; o.usd+=t.netUSD; if(t.netBRL==null) o.brlOk=false; else o.brl+=t.netBRL; };
+    add(monthMap[mk] ||= {mes:mk,n:0,usd:0,brl:0,brlOk:true});
+    add(yearMap[yk] ||= {ano:yk,n:0,usd:0,brl:0,brlOk:true});
+    const A = (acctMap[t.account] ||= {account:t.account,platform:t.platform,plats:[],currency:t.currency,n:0,usd:0,brl:0,brlOk:true,months:{}});
+    if(!A.plats.includes(t.platform)) A.plats.push(t.platform);
+    add(A);
+    add(A.months[mk] ||= {mes:mk,n:0,usd:0,brl:0,brlOk:true});
+  });
+  Object.values(yearMap).forEach(y=>{ y.base=Math.max(0,y.brl); y.ir=y.base*rate; });
+  Object.values(acctMap).forEach(a=>{ a.base=Math.max(0,a.brl); a.ir=a.base*rate; });
+
+  state.trades = all; state.rate = rate;
+  state.byMonth = Object.values(monthMap).sort((a,b)=>a.mes<b.mes?-1:1);
+  state.byYear  = Object.values(yearMap).sort((a,b)=>a.ano<b.ano?-1:1);
+  state.byAccount = Object.values(acctMap).sort((a,b)=>a.account<b.account?-1:1);
+  state.analysis = computeAnalysis(all);
+
+  if(!status.querySelector('.neg'))
+    status.innerHTML = `<span class="pos">✓ Pronto.</span> ${all.length} operações · ${state.byAccount.length} conta(s) · ${reps.length} relatório(s) · PTAX ${ptaxType}.`;
+  render();
+}
+
+// ---------- render ----------
+function render(){
+  document.getElementById('results').classList.remove('hidden');
+  const warn = document.getElementById('overlapWarn');
+  if((state.dupRemoved||0)>0 || (state.overlaps||[]).length){
+    let msg='';
+    if((state.overlaps||[]).length) msg += '<b>⚠️ Períodos sobrepostos.</b> Mais de um relatório cobre: '+state.overlaps.join(', ')+'. ';
+    if((state.dupRemoved||0)>0) msg += '<b>'+state.dupRemoved+' operação(ões)</b> apareciam em mais de um relatório e foram contadas <b>uma única vez</b> (dedup por conta + ticket).';
+    else if((state.overlaps||[]).length) msg += 'Nenhuma operação repetida foi encontrada entre eles.';
+    warn.innerHTML = msg; warn.classList.remove('hidden');
+  } else warn.classList.add('hidden');
+  populateGlobalYear(); renderKpis();
+  renderMensal(); renderConta(); renderAnalise(); renderIR(); renderOpsFilter(); renderOps();
+}
+function populateGlobalYear(){
+  const sel=document.getElementById('globalYear'); const cur=sel.value;
+  const years=[...new Set(state.trades.map(t=>dateKey(t.closeTime).slice(0,4)))].sort();
+  sel.innerHTML='<option value="">Todos os anos</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  sel.value = years.includes(cur) ? cur : '';
+  state.globalYear = sel.value;
+}
+function onGlobalYear(){ state.globalYear=document.getElementById('globalYear').value; renderKpis(); }
+function renderKpis(){
+  const y = state.globalYear || '';
+  const list = y ? state.trades.filter(t=>dateKey(t.closeTime).slice(0,4)===y) : state.trades;
+  const totUSD = list.reduce((s,t)=>s+t.netUSD,0);
+  const brlOk = list.length>0 && list.every(t=>t.netBRL!=null);
+  const totBRL = brlOk ? list.reduce((s,t)=>s+t.netBRL,0) : null;
+  const wins = list.filter(t=>t.netForeign>0).length;
+  const accCount = new Set(list.map(t=>t.account)).size;
+  let totIR;
+  if(y){ const yr=state.byYear.find(x=>x.ano===y); totIR = yr&&yr.brlOk ? yr.ir : (brlOk?Math.max(0,totBRL)*state.rate:0); }
+  else totIR = state.byYear.reduce((s,yy)=>s+(yy.brlOk?yy.ir:0),0);
+  const scope = y ? `ano ${y}` : 'todos os anos';
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><div class="lbl">Operações</div><div class="val">${list.length}</div><div class="sub">${wins} ganho / ${list.length-wins} perda · ${accCount} conta(s) · ${scope}</div></div>
+    <div class="kpi"><div class="lbl">Resultado líquido</div><div class="val ${cls(totUSD)}">${usd(totUSD)}</div><div class="sub">${scope}</div></div>
+    <div class="kpi"><div class="lbl">Resultado em BRL</div><div class="val ${brlOk?cls(totBRL):'muted'}">${brlOk?brl(totBRL):'—'}</div><div class="sub">${scope}</div></div>
+    <div class="kpi"><div class="lbl">IR estimado (${(state.rate*100).toFixed(0)}%)</div><div class="val" style="color:${totIR>0?'var(--warn)':'var(--muted)'}">${brl(totIR)}</div><div class="sub">${y?('ano '+y):'soma anual'}</div></div>`;
+}
+function renderMensal(){
+  const rows = state.byMonth.map(m=>`<tr><td class="l">${m.mes}</td><td>${m.n}</td>
+    <td class="${cls(m.usd)}">${usd(m.usd)}</td><td class="${m.brlOk?cls(m.brl):'muted'}">${m.brlOk?brl(m.brl):'—'}</td></tr>`).join('');
+  const tUSD = state.byMonth.reduce((s,m)=>s+m.usd,0);
+  const okAll = state.byMonth.every(m=>m.brlOk);
+  const tBRL = okAll ? state.byMonth.reduce((s,m)=>s+m.brl,0) : null;
+  document.getElementById('tblMensal').innerHTML =
+    `<thead><tr><th class="l">Mês</th><th>Nº ops</th><th>Resultado (USD)</th><th>Resultado (BRL)</th></tr></thead><tbody>${rows}</tbody>
+     <tfoot><tr><td class="l">Total</td><td>${state.trades.length}</td>
+       <td class="${cls(tUSD)}">${usd(tUSD)}</td><td class="${okAll?cls(tBRL):'muted'}">${okAll?brl(tBRL):'—'}</td></tr></tfoot>`;
+}
+function renderConta(){
+  const html = state.byAccount.map(A=>{
+    const collapsed = state.contaCollapsed.has(A.account);
+    const rows = Object.values(A.months).sort((a,b)=>a.mes<b.mes?-1:1).map(m=>`<tr>
+      <td class="l">${m.mes}</td><td>${m.n}</td><td class="${cls(m.usd)}">${usd(m.usd)}</td>
+      <td class="${m.brlOk?cls(m.brl):'muted'}">${m.brlOk?brl(m.brl):'—'}</td></tr>`).join('');
+    return `<div class="acctblock">
+      <div class="accthead" style="cursor:pointer;user-select:none" onclick="toggleConta('${A.account}')" title="Clique para expandir/recolher">
+        <div><span class="chev">${collapsed?'▸':'▾'}</span> ${(A.plats||[A.platform]).map(p=>`<span class="badge">${p}</span>`).join(' ')} Conta <b>${A.account}</b> <span class="subtle">· ${A.currency} · ${A.n} ops</span></div>
+        <div class="acctnums">Líq.: <span class="${cls(A.usd)}">${usd(A.usd)}</span> · <span class="${A.brlOk?cls(A.brl):'muted'}">${A.brlOk?brl(A.brl):'—'}</span>
+          · IR: <span style="color:${A.ir>0?'var(--warn)':'var(--muted)'}">${A.brlOk?brl(A.ir):'—'}</span></div>
+      </div>
+      <div class="acctbody" style="display:${collapsed?'none':'block'}">
+        <table><thead><tr><th class="l">Mês</th><th>Nº ops</th><th>Resultado (USD)</th><th>Resultado (BRL)</th></tr></thead><tbody>${rows}</tbody></table>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('panel-conta-body').innerHTML = html;
+}
+function toggleConta(acc){ if(state.contaCollapsed.has(acc)) state.contaCollapsed.delete(acc); else state.contaCollapsed.add(acc); renderConta(); }
+function expandAllConta(){ state.contaCollapsed=new Set(); renderConta(); }
+function collapseAllConta(){ state.contaCollapsed=new Set(state.byAccount.map(a=>a.account)); renderConta(); }
+function renderIR(){
+  const rows = state.byYear.map(y=>`<tr><td class="l">${y.ano}</td><td>${y.n}</td>
+    <td class="${cls(y.usd)}">${usd(y.usd)}</td><td class="${y.brlOk?cls(y.brl):'muted'}">${y.brlOk?brl(y.brl):'—'}</td>
+    <td>${y.brlOk?brl(y.base):'—'}</td>
+    <td style="${y.ir>0?'color:var(--warn)':''}">${y.brlOk?brl(y.ir):'—'}</td></tr>`).join('');
+  document.getElementById('tblIR').innerHTML =
+    `<thead><tr><th class="l">Ano</th><th>Nº ops</th><th>Resultado (USD)</th><th>Resultado líq. (BRL)</th><th>Base tributável</th><th>IR ${(state.rate*100).toFixed(0)}%</th></tr></thead><tbody>${rows}</tbody>`;
+}
+// ---------- análise / performance ----------
+function computeAnalysis(all){
+  const n = all.length;
+  const winsArr = all.filter(t=>t.netForeign>0), lossArr = all.filter(t=>t.netForeign<0);
+  const grossWin = winsArr.reduce((s,t)=>s+t.netUSD,0);
+  const grossLoss = lossArr.reduce((s,t)=>s+t.netUSD,0); // negativo
+  const resultUSD = all.reduce((s,t)=>s+t.netUSD,0);
+  const brlOk = all.every(t=>t.netBRL!=null);
+  const resultBRL = brlOk ? all.reduce((s,t)=>s+t.netBRL,0) : null;
+  const winRate = n ? winsArr.length/n : 0;
+  const pf = grossLoss!==0 ? grossWin/Math.abs(grossLoss) : (grossWin>0?Infinity:0);
+  const avgWin = winsArr.length ? grossWin/winsArr.length : 0;
+  const avgLoss = lossArr.length ? grossLoss/lossArr.length : 0;
+  const payoff = avgLoss!==0 ? avgWin/Math.abs(avgLoss) : (avgWin>0?Infinity:0);
+  const expectancy = n ? resultUSD/n : 0;
+  const grossUSD = all.reduce((s,t)=>s+t.grossUSD,0);
+  const costUSD  = all.reduce((s,t)=>s+t.costUSD,0);
+
+  // drawdown sobre a curva de capital (ordem cronológica de fechamento)
+  const sorted = all.slice().sort((a,b)=> a.closeTime<b.closeTime?-1:(a.closeTime>b.closeTime?1:0));
+  let cum=0, peak=0, maxDD=0;
+  sorted.forEach(t=>{ cum+=t.netUSD; if(cum>peak) peak=cum; const dd=peak-cum; if(dd>maxDD) maxDD=dd; });
+
+  // por mês
+  const mMap={};
+  all.forEach(t=>{ const mk=dateKey(t.closeTime).slice(0,7);
+    const M=(mMap[mk] ||= {mes:mk,n:0,wins:0,losses:0,gw:0,gl:0,usd:0,brl:0,brlOk:true});
+    M.n++; if(t.netForeign>0){M.wins++;M.gw+=t.netUSD;} else if(t.netForeign<0){M.losses++;M.gl+=t.netUSD;}
+    M.usd+=t.netUSD; if(t.netBRL==null)M.brlOk=false; else M.brl+=t.netBRL; });
+  const months = Object.values(mMap).sort((a,b)=>a.mes<b.mes?-1:1);
+  let c=0, cb=0;
+  months.forEach(M=>{ M.winRate=M.n?M.wins/M.n:0; M.pf=M.gl!==0?M.gw/Math.abs(M.gl):(M.gw>0?Infinity:0);
+    M.avgWin=M.wins?M.gw/M.wins:0; M.avgLoss=M.losses?M.gl/M.losses:0; c+=M.usd; M.cum=c; if(M.brlOk)cb+=M.brl; M.cumBrl=cb; });
+
+  // por ativo
+  const sMap={};
+  all.forEach(t=>{ const S=(sMap[t.symbol] ||= {symbol:t.symbol,n:0,wins:0,usd:0}); S.n++; if(t.netForeign>0)S.wins++; S.usd+=t.netUSD; });
+  const symbols = Object.values(sMap).sort((a,b)=>b.usd-a.usd);
+  symbols.forEach(S=>{ S.winRate=S.n?S.wins/S.n:0; S.pct = resultUSD!==0 ? S.usd/resultUSD : 0; });
+
+  const bestMonth = months.reduce((a,b)=> b.usd>a.usd?b:a, months[0]||{mes:'',usd:0});
+  const worstMonth= months.reduce((a,b)=> b.usd<a.usd?b:a, months[0]||{mes:'',usd:0});
+  const monthsPositive = months.filter(m=>m.usd>0).length;
+
+  // sequências máximas de ganhos/perdas (ordem cronológica) e extremos individuais
+  let cs=0, sign=0, maxWin=0, maxLoss=0;
+  sorted.forEach(t=>{ const s=t.netForeign>0?1:(t.netForeign<0?-1:0);
+    if(s===0){ cs=0; sign=0; return; }
+    if(s===sign) cs++; else { cs=1; sign=s; }
+    if(s>0 && cs>maxWin) maxWin=cs; if(s<0 && cs>maxLoss) maxLoss=cs; });
+  const largestWin = all.reduce((m,t)=>Math.max(m,t.netUSD), 0);
+  const largestLoss = all.reduce((m,t)=>Math.min(m,t.netUSD), 0);
+
+  // índice de Sharpe mensal (média ÷ desvio-padrão dos resultados mensais); precisa de 2+ meses
+  const mret = months.map(m=>m.usd);
+  const mean = mret.length ? mret.reduce((a,b)=>a+b,0)/mret.length : 0;
+  const variance = mret.length>1 ? mret.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(mret.length-1) : 0;
+  const stdev = Math.sqrt(variance);
+  const sharpe = (mret.length>1 && stdev>0) ? mean/stdev : null;
+
+  const overall = {n, wins:winsArr.length, losses:lossArr.length, winRate, grossWin, grossLoss,
+    pf, avgWin, avgLoss, payoff, expectancy, resultUSD, resultBRL, maxDD, grossUSD, costUSD,
+    monthsPositive, monthsTotal:months.length, bestMonth, worstMonth,
+    maxWin, maxLoss, largestWin, largestLoss, sharpe};
+
+  // ---------- insights ----------
+  const pc = v => (v*100).toFixed(1)+'%';
+  const ins=[];
+  ins.push(`Taxa de acerto geral: ${pc(winRate)} — ${winsArr.length} ganhos e ${lossArr.length} perdas em ${n} operações.`);
+  if(pf===Infinity) ins.push('Fator de lucro: sem operações perdedoras no período.');
+  else ins.push(`Fator de lucro: ${pf.toFixed(2)} — ${pf>=1.75?'saudável: os ganhos superam bem as perdas.':pf>=1.25?'razoável.':pf>=1?'apertado: ganha pouco mais do que perde.':'⚠️ negativo: você perdeu mais do que ganhou no período.'}`);
+  if(payoff!==Infinity){
+    ins.push(`Payoff (ganho médio ÷ perda média): ${payoff.toFixed(2)} — ganho médio ${usd(avgWin)} contra perda média ${usd(avgLoss)}.`);
+    if(payoff<1 && winRate>=0.6) ins.push('⚠️ Seu ganho médio é MENOR que a perda média. A estratégia depende de alta taxa de acerto — uma sequência de perdas grandes pode apagar vários ganhos pequenos. Avalie cortar perdas mais cedo ou deixar ganhos correrem.');
+    if(payoff<1 && winRate<0.5) ins.push('⚠️ Risco elevado: você ganha menos por acerto do que perde por erro E acerta menos da metade. Combinação que tende a corroer o capital.');
+  }
+  ins.push(`Expectativa por operação: ${usd(expectancy)} (resultado médio esperado a cada trade).`);
+  ins.push(`Maior ganho individual: ${usd(largestWin)} · Maior perda individual: ${usd(largestLoss)}.`);
+  ins.push(`Sequência máxima: ${maxWin} ganho(s) seguido(s) e ${maxLoss} perda(s) seguida(s).`);
+  if(sharpe!=null) ins.push(`Índice de Sharpe mensal: ${sharpe.toFixed(2)} — ${sharpe>=1?'bom: retorno consistente frente à oscilação.':sharpe>=0?'modesto: resultado positivo mas oscilante.':'⚠️ negativo.'}`);
+  ins.push(`Rebaixamento máximo (drawdown): ${usd(maxDD)} — maior queda acumulada do pico ao vale na curva de capital.`);
+  if(months.length>=1) ins.push(`Melhor mês: ${monthLabel(bestMonth.mes)} (${usd(bestMonth.usd)}) · Pior mês: ${monthLabel(worstMonth.mes)} (${usd(worstMonth.usd)}).`);
+  ins.push(`Consistência: ${monthsPositive} de ${months.length} ${months.length===1?'mês foi positivo':'meses foram positivos'}.`);
+  const costPct = grossUSD!==0 ? Math.abs(costUSD)/Math.abs(grossUSD) : 0;
+  ins.push(`Custos (comissão + swap): ${usd(costUSD)} — equivalem a ${pc(costPct)} do lucro bruto (${usd(grossUSD)}). ${costPct>0.3?'⚠️ Custos altos corroem boa parte do resultado.':''}`);
+  if(symbols.length){
+    const top=symbols[0], bot=symbols[symbols.length-1];
+    ins.push(`Ativo mais lucrativo: ${top.symbol} (${usd(top.usd)}, ${pc(top.winRate)} de acerto). Pior ativo: ${bot.symbol} (${usd(bot.usd)}).`);
+    const dom=symbols.reduce((a,b)=>b.n>a.n?b:a);
+    if(dom.n/n>0.6) ins.push(`Concentração: ${pc(dom.n/n)} das operações estão em um único ativo (${dom.symbol}). Pouca diversificação aumenta o risco.`);
+    const losers=symbols.filter(s=>s.usd<0);
+    if(losers.length) ins.push(`Ativos no prejuízo: ${losers.map(s=>s.symbol+' ('+usd(s.usd)+')').join(', ')}. Vale revisar se compensa continuar operando-os.`);
+  }
+  if(months.length>=2){ const last=months[months.length-1], prev=months[months.length-2];
+    ins.push(`Tendência recente: ${monthLabel(last.mes)} (${usd(last.usd)}) ${last.usd>prev.usd?'melhorou':'piorou'} frente a ${monthLabel(prev.mes)} (${usd(prev.usd)}).`); }
+
+  return {overall, months, symbols, insights:ins};
+}
+
+function barChart(months, opts){
+  if(!months.length) return '';
+  const caption=(opts&&opts.caption)||'Barras: resultado do mês (USD) · Linha: acumulado';
+  const fmt=(opts&&opts.fmt)||usd;
+  const per=64, pad=34, W=Math.max(320, months.length*per+pad*2), H=190, bw=Math.min(38,per*0.55);
+  const vals=months.map(m=>m.usd), cum=months.map(m=>m.cum);
+  const max=Math.max(0,...vals,...cum), min=Math.min(0,...vals,...cum), span=(max-min)||1;
+  const y=v=> H-pad - (v-min)/span*(H-2*pad);
+  const x=i=> pad + i*per + per/2;
+  const z=y(0);
+  const bars=months.map((m,i)=>{
+    const col=m.usd>=0?'var(--pos)':'var(--neg)', top=m.usd>=0?y(m.usd):z, h=Math.max(1,Math.abs(y(m.usd)-z));
+    return `<rect x="${x(i)-bw/2}" y="${top}" width="${bw}" height="${h}" fill="${col}" opacity=".8" rx="2"><title>${m.mes}: ${fmt(m.usd)} · acumulado ${fmt(m.cum)}</title></rect>`+
+      `<text x="${x(i)}" y="${H-pad+14}" fill="var(--muted)" font-size="10" text-anchor="middle">${m.mes}</text>`;
+  }).join('');
+  const line=cum.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
+  const dots=cum.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="var(--accent)"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;background:var(--panel);border:1px solid var(--line);border-radius:10px">
+    <line x1="${pad}" y1="${z}" x2="${W-pad}" y2="${z}" stroke="var(--line)"/>
+    ${bars}<polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>${dots}
+    <text x="${pad}" y="16" fill="var(--muted)" font-size="10">${caption}</text>
+  </svg>`;
+}
+
+function renderAnalise(){
+  if(!state.trades.length) return;
+  // popular filtros (preservando seleção atual)
+  const accSel=document.getElementById('anaAcct'), ySel=document.getElementById('anaYear');
+  const accs=[...new Set(state.trades.map(t=>t.account))];
+  const years=[...new Set(state.trades.map(t=>dateKey(t.closeTime).slice(0,4)))].sort();
+  const accCur=accSel.value, yCur=ySel.value;
+  accSel.innerHTML='<option value="">Todas</option>'+accs.map(a=>`<option value="${a}">${a}</option>`).join('');
+  ySel.innerHTML='<option value="">Todos</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  if(accs.includes(accCur)) accSel.value=accCur;
+  if(years.includes(yCur)) ySel.value=yCur;
+  const fa=accSel.value, fy=ySel.value;
+
+  const sub = state.trades.filter(t=>(!fa||t.account===fa) && (!fy||dateKey(t.closeTime).slice(0,4)===fy));
+  const A = sub.length ? computeAnalysis(sub) : null;
+  state.analysisView = A;
+  const ids=['analiseKpis','analiseChart','analiseInsights','tblAnalise','tblSymbols'];
+  if(!A){ document.getElementById('analiseKpis').innerHTML='<div class="subtle">Sem operações para o filtro selecionado.</div>';
+    ['analiseChart','analiseInsights'].forEach(i=>document.getElementById(i).innerHTML='');
+    ['tblAnalise','tblSymbols'].forEach(i=>document.getElementById(i).innerHTML=''); return; }
+  const o = A.overall;
+  const pc = v => (v*100).toFixed(1)+'%';
+  const kpi=(lbl,val,color,sub)=>`<div class="kpi"><div class="lbl">${lbl}</div><div class="val" style="font-size:19px;${color?'color:'+color:''}">${val}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`;
+  document.getElementById('analiseKpis').innerHTML =
+    kpi('Taxa de acerto', pc(o.winRate), '', `${o.wins} ganhos / ${o.losses} perdas`) +
+    kpi('Fator de lucro', o.pf===Infinity?'∞':o.pf.toFixed(2), o.pf>=1.25?'var(--pos)':(o.pf<1?'var(--neg)':''), 'ganhos ÷ perdas') +
+    kpi('Payoff', o.payoff===Infinity?'∞':o.payoff.toFixed(2), o.payoff>=1?'var(--pos)':'var(--warn)', 'ganho ÷ perda médios') +
+    kpi('Expectativa/op', usd(o.expectancy), cls(o.expectancy)==='pos'?'var(--pos)':(cls(o.expectancy)==='neg'?'var(--neg)':''), 'por operação') +
+    kpi('Sharpe mensal', o.sharpe==null?'—':o.sharpe.toFixed(2), o.sharpe==null?'':(o.sharpe>=1?'var(--pos)':(o.sharpe<0?'var(--neg)':'')), o.sharpe==null?'precisa de 2+ meses':'retorno ÷ oscilação') +
+    kpi('Drawdown máx.', usd(o.maxDD), 'var(--neg)', 'pico → vale') +
+    kpi('Sequência máx.', `${o.maxWin}G / ${o.maxLoss}P`, '', 'ganhos / perdas seguidos') +
+    kpi('Maior ganho', usd(o.largestWin), 'var(--pos)', 'operação individual') +
+    kpi('Maior perda', usd(o.largestLoss), 'var(--neg)', 'operação individual') +
+    kpi('Meses positivos', `${o.monthsPositive}/${o.monthsTotal}`, '', 'consistência');
+  document.getElementById('analiseChart').innerHTML = barChart(A.months);
+  document.getElementById('analiseInsights').innerHTML =
+    '<b>💡 Insights</b><ul style="margin:8px 0 0;padding-left:18px;line-height:1.7">'+A.insights.map(i=>`<li>${i}</li>`).join('')+'</ul>';
+
+  const mrows = A.months.map(m=>`<tr><td class="l">${m.mes}</td><td>${m.n}</td><td>${pc(m.winRate)}</td>
+    <td>${m.pf===Infinity?'∞':m.pf.toFixed(2)}</td><td class="pos">${usd(m.avgWin)}</td><td class="neg">${usd(m.avgLoss)}</td>
+    <td class="${cls(m.usd)}">${usd(m.usd)}</td><td class="${cls(m.cum)}">${usd(m.cum)}</td></tr>`).join('');
+  document.getElementById('tblAnalise').innerHTML =
+    `<thead><tr><th class="l">Mês</th><th>Nº ops</th><th>Win %</th><th>Fator lucro</th><th>Média ganho</th><th>Média perda</th><th>Resultado</th><th>Acumulado</th></tr></thead><tbody>${mrows}</tbody>`;
+
+  const srows = A.symbols.map(s=>`<tr><td class="l">${s.symbol}</td><td>${s.n}</td><td>${pc(s.winRate)}</td>
+    <td class="${cls(s.usd)}">${usd(s.usd)}</td><td>${pc(s.pct)}</td></tr>`).join('');
+  document.getElementById('tblSymbols').innerHTML =
+    `<thead><tr><th class="l">Ativo</th><th>Nº ops</th><th>Win %</th><th>Resultado (USD)</th><th>% do total</th></tr></thead><tbody>${srows}</tbody>`;
+}
+
+function renderOpsFilter(){
+  const sel = document.getElementById('fAcct'), cur = sel.value;
+  const accts = [...new Set(state.trades.map(t=>t.account))];
+  sel.innerHTML = '<option value="">Todas</option>' + accts.map(a=>`<option value="${a}">${a}</option>`).join('');
+  if(accts.includes(cur)) sel.value = cur;
+}
+function renderOps(){
+  const filt = document.getElementById('fAcct').value;
+  const list = state.trades.filter(t=>!filt || t.account===filt);
+  const rows = list.map(t=>`<tr>
+    <td class="l">${t.account}<span class="subtle"> ${t.platform}</span></td>
+    <td class="l">${t.symbol}</td><td class="l ${t.type==='buy'?'pos':'neg'}">${t.type}</td>
+    <td class="l muted">${t.openTime}</td><td class="l">${t.closeTime}</td>
+    <td>${num(t.volume)}</td><td class="${cls(t.netForeign)}">${num(t.netForeign)}</td>
+    <td class="${cls(t.netUSD)}">${usd(t.netUSD)}</td>
+    <td>${t.ptax?num(t.ptax):'—'}</td>
+    <td class="muted">${t.ptaxDate||'—'}${t.ptaxFallback?' <span class="flag">↩</span>':''}</td>
+    <td class="${t.netBRL==null?'muted':cls(t.netBRL)}">${t.netBRL==null?'—':brl(t.netBRL)}</td></tr>`).join('');
+  const curLabel = list[0]?.currency || 'USC';
+  document.getElementById('tblOps').innerHTML =
+    `<thead><tr><th class="l">Conta</th><th class="l">Ativo</th><th class="l">Tipo</th><th class="l">Abertura</th>
+      <th class="l">Fechamento</th><th>Volume</th><th>Líq. (${curLabel})</th><th>Líq. (USD)</th>
+      <th>PTAX</th><th>Data PTAX</th><th>Líq. (BRL)</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+// ---------- histórico (UI) ----------
+function renderHistory(){
+  const reps = Object.values(state.reports).sort((a,b)=> a.account<b.account?-1 : (a.account>b.account?1 : (a.months[0]<b.months[0]?-1:1)));
+  const card = document.getElementById('historyCard');
+  if(reps.length===0){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  document.getElementById('histCount').textContent = '· '+reps.length+' relatório(s)';
+  const rows = reps.map(r=>`<tr>
+    <td class="l"><span class="badge">${r.platform}</span> ${r.account}</td>
+    <td class="l">${r.periodLabel}</td>
+    <td>${r.trades.length}</td>
+    <td class="l muted">${r.fileName}</td>
+    <td class="l muted">${fmtDateTime(r.importedAt)}</td>
+    <td style="white-space:nowrap"><span style="cursor:pointer;color:var(--accent);margin-right:12px" title="Corrigir o número da conta deste relatório" onclick="changeReportAccount('${r.key.replace(/'/g,"\\'")}')">✎ conta</span><span class="rm" style="cursor:pointer;color:var(--neg);font-weight:700" onclick="removeReport('${r.key.replace(/'/g,"\\'")}')">✕ remover</span></td></tr>`).join('');
+  document.getElementById('tblHistory').innerHTML =
+    `<thead><tr><th class="l">Conta</th><th class="l">Período</th><th>Nº ops</th><th class="l">Arquivo</th><th class="l">Importado em</th><th></th></tr></thead><tbody>${rows}</tbody>`;
+}
+// corrige o número da conta de um relatório (ex.: arquivo salvo com o número errado no nome).
+// Se já houver relatórios da conta certa, os dois passam a ser uma conta só.
+async function changeReportAccount(key){
+  const r = state.reports[key]; if(!r) return;
+  const novo = prompt('Número correto da conta para o relatório "'+r.fileName+'" ('+r.periodLabel+'):', r.account);
+  if(novo===null) return;
+  const acc = novo.trim();
+  if(!/^[A-Za-z0-9]{3,}$/.test(acc)){ alert('Número de conta inválido: use só letras e números.'); return; }
+  if(acc===r.account) return;
+  const newKey = acc+'|'+r.platform+'|'+r.months.join(',');
+  if(state.reports[newKey] && !confirm('Já existe um relatório da conta '+acc+' para '+r.periodLabel+' ("'+state.reports[newKey].fileName+'").\nSubstituí-lo por "'+r.fileName+'"?')) return;
+  const outros = Object.values(state.reports).filter(x=>x.account===acc && x.key!==newKey).length;
+  delete state.reports[key];
+  state.reports[newKey] = Object.assign({}, r, { key:newKey, account:acc, trades:r.trades.map(t=>Object.assign({}, t, {account:acc})) });
+  await persistReports(); renderHistory(); await computeAll();
+  alert('Relatório "'+r.fileName+'" movido da conta '+r.account+' para a conta '+acc+'.'+
+    (outros ? '\nAgora ele aparece junto com '+(outros===1?'o outro relatório':'os outros '+outros+' relatórios')+' da conta '+acc+'.' : ''));
+}
+function removeReport(key){
+  const r = state.reports[key]; if(!r) return;
+  if(!confirm('Remover o relatório da conta '+r.account+' ('+r.periodLabel+') do histórico?')) return;
+  delete state.reports[key];
+  persistReports(); renderHistory(); computeAll();
+}
+function clearHistory(){
+  if(Object.keys(state.reports).length===0) return;
+  if(!confirm('Apagar TODO o histórico de relatórios importados? (o cache de PTAX é mantido)')) return;
+  state.reports = {}; persistReports(); renderHistory(); computeAll();
+}
+
+// ---------- backup (exportar / restaurar) ----------
+function backupData(){
+  return { app:'forex-ptax', version:2, appVersion:APP_VERSION, exportedAt:new Date().toISOString(),
+           reports:state.reports, inv:state.inv };
+}
+function backupIsEmpty(){
+  return Object.keys(state.reports).length===0 && !(state.inv && state.inv.entries.length>0);
+}
+function exportHistory(){
+  if(backupIsEmpty()){ alert('Não há nada no histórico para exportar.'); return; }
+  const blob = new Blob([JSON.stringify(backupData(),null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='forex_historico_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+}
+async function importHistory(file){
+  let data;
+  try{ data = JSON.parse(await file.text()); }catch(e){ alert('Arquivo de backup inválido: '+e.message); return; }
+  return applyBackup(data);
+}
+async function applyBackup(data){
+  let reps = (data && data.reports) ? data.reports : ((data && data.key && Array.isArray(data.trades)) ? {[data.key]:data} : null);
+  const hasInvBackup = data && data.inv && Array.isArray(data.inv.entries) && Array.isArray(data.inv.accounts);
+  if((!reps || typeof reps!=='object') && !hasInvBackup){ alert('Não encontrei relatórios nem investimentos neste arquivo de backup.'); return; }
+  if(!reps || typeof reps!=='object') reps={};
+  let added=0, over=0, skipped=0;
+  for(const [k,r] of Object.entries(reps)){
+    if(!r || !Array.isArray(r.trades) || !r.account){ skipped++; continue; }
+    if(state.reports[k]){
+      if(!confirm('O histórico já contém o relatório da conta '+r.account+' ('+(r.periodLabel||'?')+').\nSobrescrever com a versão do backup?')){ skipped++; continue; }
+      over++;
+    }
+    state.reports[k]=r; added++;
+  }
+  // investimentos do backup
+  let invMsg='';
+  if(hasInvBackup){
+    const curN = state.inv ? state.inv.entries.length : 0;
+    if(curN===0 || confirm('O backup contém '+data.inv.entries.length+' lançamento(s) de investimentos.\nSubstituir os '+curN+' lançamento(s) atuais pelos do backup?')){
+      state.inv = data.inv; saveInv(); renderInv();
+      invMsg = ' · investimentos restaurados ('+data.inv.entries.length+' lançamentos, '+data.inv.accounts.length+' contas)';
+    }
+  }
+  await persistReports(); renderHistory(); updateBtn();
+  await computeAll();
+  const resumo = added+' relatório(s) carregado(s)'+(over?' ('+over+' sobrescrito(s))':'')+(skipped?' · '+skipped+' ignorado(s)':'')+invMsg;
+  alert('Backup restaurado: '+resumo+'.');
+  return resumo;
+}
+
+// ---------- Google Drive (backup na nuvem) ----------
+// Usa Google Identity Services + Drive API v3 direto por fetch. Escopo drive.file:
+// o app enxerga APENAS o arquivo que ele mesmo criou — nunca o resto do seu Drive.
+const GD_CLIENT_ID_KEY='gdriveClientIdV1', GD_SYNC_KEY='gdriveLastSyncV1';
+const GD_FILE_NAME='forex-investimentos-backup.json';
+const GD_SCOPE='https://www.googleapis.com/auth/drive.file';
+const GD_CLIENT_ID_DEFAULT=''; // opcional: deixe fixo aqui se preferir não colar na tela
+let gdToken=null, gdTokenExp=0, gdTokenClient=null, gdBusy=false;
+
+const gdClientId = ()=> (localStorage.getItem(GD_CLIENT_ID_KEY)||GD_CLIENT_ID_DEFAULT||'').trim();
+const gdSecureOrigin = ()=> location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname);
+const gdLastSync = ()=>{ try{ return JSON.parse(localStorage.getItem(GD_SYNC_KEY)||'null'); }catch(e){ return null; } };
+
+function gdAuth(interactive){
+  return new Promise((res,rej)=>{
+    const id=gdClientId();
+    if(!id) return rej(new Error('Falta o ID do cliente do Google. Clique em ⚙️ e cole o seu (passo a passo no README).'));
+    if(!gdSecureOrigin()) return rej(new Error('O Google não aceita páginas abertas como arquivo (file://). Abra o app pelo endereço hospedado (https://) ou por http://localhost:8123 usando o server.ps1.'));
+    if(!(window.google && google.accounts && google.accounts.oauth2))
+      return rej(new Error('A biblioteca do Google não carregou. Verifique sua conexão com a internet e recarregue a página.'));
+    if(gdToken && Date.now() < gdTokenExp-60000) return res(gdToken); // token ainda válido
+    try{
+      if(!gdTokenClient) gdTokenClient=google.accounts.oauth2.initTokenClient({client_id:id, scope:GD_SCOPE, callback:()=>{}});
+      gdTokenClient.callback=(r)=>{
+        if(r && r.error) return rej(new Error('Autorização não concluída ('+r.error+').'));
+        gdToken=r.access_token; gdTokenExp=Date.now()+((r.expires_in||3600)*1000); res(gdToken);
+      };
+      gdTokenClient.error_callback=(e)=>rej(new Error('Autorização não concluída'+(e&&e.type?' ('+e.type+')':'')+'.'));
+      gdTokenClient.requestAccessToken(interactive?{}:{prompt:''});
+    }catch(e){ rej(new Error('Falha ao iniciar o login do Google: '+e.message)); }
+  });
+}
+async function gdFindFile(token){
+  const q=encodeURIComponent(`name='${GD_FILE_NAME}' and trashed=false`);
+  const r=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc`,
+    {headers:{Authorization:'Bearer '+token}});
+  if(!r.ok) throw new Error('O Drive respondeu '+r.status+' ao procurar o backup.');
+  return ((await r.json()).files||[])[0]||null;
+}
+async function gdCreateFile(token){
+  const r=await fetch('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({name:GD_FILE_NAME, mimeType:'application/json',
+      description:'Backup da Calculadora FOREX & Investimentos'})});
+  if(!r.ok) throw new Error('Não consegui criar o arquivo no Drive ('+r.status+').');
+  return (await r.json()).id;
+}
+async function gdSave(){
+  if(backupIsEmpty()) throw new Error('Não há nada para salvar ainda.');
+  const token=await gdAuth(true);
+  const existing=await gdFindFile(token);
+  const last=gdLastSync();
+  // proteção contra sobrescrever alterações feitas em outro computador
+  if(existing && last && last.modifiedTime && existing.modifiedTime > last.modifiedTime){
+    if(!confirm('⚠️ O backup no Drive foi atualizado em '+fmtDateTime(existing.modifiedTime)+
+      ',\ndepois da última sincronização deste navegador ('+fmtDateTime(last.at)+').\n\n'+
+      'Isso costuma significar que você salvou de outro computador.\n\n'+
+      'Sobrescrever o Drive com os dados DESTE navegador?')) return null;
+  }
+  const fileId = existing ? existing.id : await gdCreateFile(token);
+  const r=await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=id,modifiedTime`,
+    {method:'PATCH', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+     body:JSON.stringify(backupData(),null,2)});
+  if(!r.ok) throw new Error('Falha ao enviar o backup ('+r.status+').');
+  const j=await r.json();
+  localStorage.setItem(GD_SYNC_KEY, JSON.stringify({at:new Date().toISOString(), modifiedTime:j.modifiedTime, dir:'envio'}));
+  return j;
+}
+async function gdLoad(){
+  const token=await gdAuth(true);
+  const file=await gdFindFile(token);
+  if(!file) throw new Error('Ainda não há backup no seu Drive. Use "Salvar no Drive" primeiro.');
+  const r=await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`,{headers:{Authorization:'Bearer '+token}});
+  if(!r.ok) throw new Error('Falha ao baixar o backup ('+r.status+').');
+  let data; try{ data=JSON.parse(await r.text()); }catch(e){ throw new Error('O backup no Drive está corrompido: '+e.message); }
+  await applyBackup(data);
+  localStorage.setItem(GD_SYNC_KEY, JSON.stringify({at:new Date().toISOString(), modifiedTime:file.modifiedTime, dir:'carga'}));
+  return file;
+}
+// --- UI ---
+function gdStatusEl(){ return document.getElementById('gdStatus'); }
+function gdRenderStatus(msg,tone){
+  const el=gdStatusEl(); if(!el) return;
+  const ok = gdSecureOrigin(), id=gdClientId(), last=gdLastSync();
+  const btns=['gdSaveBtn','gdLoadBtn'].map(i=>document.getElementById(i));
+  btns.forEach(b=>{ if(b) b.disabled = !ok || !id || gdBusy; });
+  if(msg){ el.innerHTML = `<span class="${tone||''}">${msg}</span>`; return; }
+  if(!ok) el.innerHTML = '<span class="neg">indisponível abrindo o arquivo direto (file://)</span> — abra pelo endereço hospedado ou por <code>http://localhost:8123</code>';
+  else if(!id) el.innerHTML = 'não configurado — clique em <b>⚙️</b> e cole o seu ID do cliente do Google';
+  else if(last) el.innerHTML = `<span class="pos">conectado</span> · última sincronização: ${fmtDateTime(last.at)} (${last.dir==='carga'?'carregado do Drive':'enviado ao Drive'})`;
+  else el.innerHTML = '<span class="pos">configurado</span> · nenhum backup enviado ainda';
+}
+async function gdRun(fn, msgOk){
+  if(gdBusy) return;
+  gdBusy=true; gdRenderStatus('trabalhando…');
+  try{
+    const r=await fn();
+    if(r===null){ gdRenderStatus(); } // cancelado pelo usuário
+    else { gdRenderStatus(); const el=gdStatusEl(); if(el) el.innerHTML='<span class="pos">✓ '+msgOk+'</span> · '+el.innerHTML; }
+  }catch(e){
+    gdRenderStatus('<span class="neg">'+e.message+'</span>');
+  }finally{ gdBusy=false; ['gdSaveBtn','gdLoadBtn'].forEach(i=>{const b=document.getElementById(i); if(b) b.disabled=!gdSecureOrigin()||!gdClientId();}); }
+}
+const gdSaveClick = ()=> gdRun(gdSave,'backup enviado ao Drive');
+const gdLoadClick = ()=> gdRun(gdLoad,'backup carregado do Drive');
+function gdToggleCfg(){
+  const c=document.getElementById('gdCfg');
+  c.classList.toggle('hidden');
+  if(!c.classList.contains('hidden')) document.getElementById('gdClientId').value = gdClientId();
+}
+function gdSaveClientId(){
+  const v=document.getElementById('gdClientId').value.trim();
+  if(v && !/\.apps\.googleusercontent\.com$/.test(v)){
+    if(!confirm('Esse ID não termina em ".apps.googleusercontent.com".\nSalvar assim mesmo?')) return;
+  }
+  if(v) localStorage.setItem(GD_CLIENT_ID_KEY,v); else localStorage.removeItem(GD_CLIENT_ID_KEY);
+  gdToken=null; gdTokenClient=null; gdTokenExp=0; // força nova autorização
+  document.getElementById('gdCfg').classList.add('hidden');
+  gdRenderStatus(v?'<span class="pos">ID salvo.</span> Clique em “Salvar no Drive” para autorizar.':'ID removido.');
+  setTimeout(gdRenderStatus,4000);
+}
+
+// ---------- CSV ----------
+function toCSV(rows){ return rows.map(r=>r.map(c=>{ const s=c==null?'':String(c); return /[",;\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(';')).join('\r\n'); }
+function download(name, csv){ const b=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; a.click(); }
+function exportCSV(which){
+  if(which==='mensal'){
+    const rows=[['Mes','N ops','Resultado USD','Resultado BRL']];
+    state.byMonth.forEach(m=>rows.push([m.mes,m.n,m.usd.toFixed(2),m.brlOk?m.brl.toFixed(2):'']));
+    download('forex_resumo_mensal.csv', toCSV(rows));
+  } else if(which==='conta'){
+    const rows=[['Conta','Plataforma','Moeda','Mes','N ops','Resultado USD','Resultado BRL']];
+    state.byAccount.forEach(A=>Object.values(A.months).sort((a,b)=>a.mes<b.mes?-1:1)
+      .forEach(m=>rows.push([A.account,A.platform,A.currency,m.mes,m.n,m.usd.toFixed(2),m.brlOk?m.brl.toFixed(2):''])));
+    download('forex_por_conta.csv', toCSV(rows));
+  } else if(which==='analise'){
+    const A=state.analysisView||state.analysis; if(!A) return;
+    const rows=[['Mes','N ops','Win %','Fator de lucro','Media ganho USD','Media perda USD','Resultado USD','Acumulado USD']];
+    A.months.forEach(m=>rows.push([m.mes,m.n,(m.winRate*100).toFixed(1),m.pf===Infinity?'':m.pf.toFixed(2),m.avgWin.toFixed(2),m.avgLoss.toFixed(2),m.usd.toFixed(2),m.cum.toFixed(2)]));
+    rows.push([]); rows.push(['Ativo','N ops','Win %','Resultado USD','% do total']);
+    A.symbols.forEach(s=>rows.push([s.symbol,s.n,(s.winRate*100).toFixed(1),s.usd.toFixed(2),(s.pct*100).toFixed(1)]));
+    rows.push([]); rows.push(['Insights']); A.insights.forEach(i=>rows.push([i]));
+    download('forex_analises.csv', toCSV(rows));
+  } else if(which==='ir'){
+    const rows=[['Ano','N ops','Resultado USD','Resultado BRL','Base tributavel','IR']];
+    state.byYear.forEach(y=>rows.push([y.ano,y.n,y.usd.toFixed(2),y.brlOk?y.brl.toFixed(2):'',y.brlOk?y.base.toFixed(2):'',y.brlOk?y.ir.toFixed(2):'']));
+    download('forex_apuracao_ir.csv', toCSV(rows));
+  } else {
+    const rows=[['Conta','Plataforma','Ativo','Tipo','Abertura','Fechamento','Volume','Profit','Comissao','Swap','Taxas','Liq moeda','Liq USD','PTAX','Data PTAX','Fallback','Liq BRL']];
+    state.trades.forEach(t=>rows.push([t.account,t.platform,t.symbol,t.type,t.openTime,t.closeTime,t.volume,t.profit,t.commission,t.swap,t.taxes,
+      t.netForeign.toFixed(2),t.netUSD.toFixed(4),t.ptax??'',t.ptaxDate??'',t.ptaxFallback?'sim':'',t.netBRL==null?'':t.netBRL.toFixed(2)]));
+    download('forex_operacoes.csv', toCSV(rows));
+  }
+}
+
+// ---------- Excel (.xlsx) gerado do zero, sem bibliotecas ----------
+const CRC_TABLE=(()=>{ let c,t=[]; for(let n=0;n<256;n++){ c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC_TABLE[(c^b[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipStore(files){
+  const u16=n=>[n&255,(n>>8)&255], u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>24)&255];
+  const enc=new TextEncoder();
+  const parts=[]; const central=[]; let offset=0;
+  files.forEach(f=>{
+    const nb=enc.encode(f.name), crc=crc32(f.data), sz=f.data.length;
+    const local=[].concat([0x50,0x4b,0x03,0x04],u16(20),u16(0),u16(0),u16(0),u16(0),u32(crc),u32(sz),u32(sz),u16(nb.length),u16(0));
+    parts.push(new Uint8Array(local), nb, f.data);
+    central.push({nb,crc,sz,offset}); offset += local.length+nb.length+sz;
+  });
+  const cds=[]; let cdSize=0;
+  central.forEach(c=>{
+    const h=[].concat([0x50,0x4b,0x01,0x02],u16(20),u16(20),u16(0),u16(0),u16(0),u16(0),u32(c.crc),u32(c.sz),u32(c.sz),u16(c.nb.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(c.offset));
+    const arr=new Uint8Array(h.length+c.nb.length); arr.set(h,0); arr.set(c.nb,h.length);
+    cds.push(arr); cdSize+=arr.length;
+  });
+  const end=[].concat([0x50,0x4b,0x05,0x06],u16(0),u16(0),u16(central.length),u16(central.length),u32(cdSize),u32(offset),u16(0));
+  return new Blob([...parts,...cds,new Uint8Array(end)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function colLetter(n){ let s=''; n++; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=(n-m-1)/26; } return s; }
+function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function sheetXml(rows){
+  let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+  rows.forEach((row,ri)=>{ x+=`<row r="${ri+1}">`;
+    (row||[]).forEach((cell,ci)=>{ if(cell===null||cell===undefined||cell==='') return;
+      const ref=colLetter(ci)+(ri+1);
+      if(typeof cell==='number' && isFinite(cell)) x+=`<c r="${ref}"><v>${cell}</v></c>`;
+      else x+=`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(cell)}</t></is></c>`;
+    });
+    x+='</row>';
+  });
+  return x+'</sheetData></worksheet>';
+}
+function safeSheetName(nm,i){ let s=String(nm).replace(/[:\\\/\?\*\[\]]/g,' ').slice(0,31).trim(); return s||('Planilha'+(i+1)); }
+function buildXlsx(sheets){
+  const enc=new TextEncoder(), files=[], add=(name,str)=>files.push({name,data:enc.encode(str)});
+  sheets.forEach((s,i)=> s._name=safeSheetName(s.name,i));
+  add('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>');
+  add('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  add('xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>`<sheet name="${xmlEsc(s._name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>');
+  add('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+'</Relationships>');
+  sheets.forEach((s,i)=> add(`xl/worksheets/sheet${i+1}.xml`, sheetXml(s.rows)));
+  return zipStore(files);
+}
+function rnd(v,d){ d=d==null?2:d; if(v==null||v===''||isNaN(v)) return ''; const f=Math.pow(10,d); return Math.round(v*f)/f; }
+function exportXLSX(){
+  if(!state.trades.length){ alert('Nada para exportar ainda.'); return; }
+  const A=state.analysis, o=A.overall, sheets=[];
+  const okAll = state.byMonth.every(m=>m.brlOk);
+  sheets.push({name:'Resumo Mensal', rows:[['Mês','Nº ops','Resultado USD','Resultado BRL'],
+    ...state.byMonth.map(m=>[m.mes,m.n,rnd(m.usd),m.brlOk?rnd(m.brl):'']),
+    ['TOTAL', state.trades.length, rnd(state.byMonth.reduce((s,m)=>s+m.usd,0)), okAll?rnd(state.byMonth.reduce((s,m)=>s+m.brl,0)):'']]});
+  const conta=[['Conta','Plataforma','Moeda','Mês','Nº ops','Resultado USD','Resultado BRL']];
+  state.byAccount.forEach(a=>Object.values(a.months).sort((x,y)=>x.mes<y.mes?-1:1).forEach(m=>conta.push([a.account,a.platform,a.currency,m.mes,m.n,rnd(m.usd),m.brlOk?rnd(m.brl):''])));
+  sheets.push({name:'Por Conta', rows:conta});
+  sheets.push({name:'Análise Mensal', rows:[['Mês','Nº ops','Acertos','Perdas','Win %','Fator de Lucro','Média Ganho USD','Média Perda USD','Resultado USD','Acumulado USD'],
+    ...A.months.map(m=>[m.mes,m.n,m.wins,m.losses,rnd(m.winRate*100,1),m.pf===Infinity?'':rnd(m.pf,2),rnd(m.avgWin),rnd(m.avgLoss),rnd(m.usd),rnd(m.cum)])]});
+  sheets.push({name:'Por Ativo', rows:[['Ativo','Nº ops','Acertos','Win %','Resultado USD','% do total'],
+    ...A.symbols.map(s=>[s.symbol,s.n,s.wins,rnd(s.winRate*100,1),rnd(s.usd),rnd(s.pct*100,1)])]});
+  sheets.push({name:'Indicadores', rows:[['Indicador','Valor'],
+    ['Operações',o.n],['Acertos',o.wins],['Perdas',o.losses],['Win rate %',rnd(o.winRate*100,1)],
+    ['Fator de lucro', o.pf===Infinity?'':rnd(o.pf,2)],['Payoff', o.payoff===Infinity?'':rnd(o.payoff,2)],
+    ['Expectativa por op (USD)', rnd(o.expectancy,4)],['Resultado total (USD)', rnd(o.resultUSD)],['Resultado total (BRL)', o.resultBRL==null?'':rnd(o.resultBRL)],
+    ['Lucro bruto (USD)', rnd(o.grossUSD)],['Custos comissão+swap (USD)', rnd(o.costUSD)],
+    ['Drawdown máximo (USD)', rnd(o.maxDD)],['Sharpe mensal', o.sharpe==null?'':rnd(o.sharpe,2)],
+    ['Maior sequência de ganhos', o.maxWin],['Maior sequência de perdas', o.maxLoss],
+    ['Maior ganho individual (USD)', rnd(o.largestWin)],['Maior perda individual (USD)', rnd(o.largestLoss)],
+    ['Meses positivos', o.monthsPositive],['Meses no total', o.monthsTotal]]});
+  sheets.push({name:'Apuração IR', rows:[['Ano','Nº ops','Resultado USD','Resultado BRL','Base Tributável BRL',`IR ${(state.rate*100).toFixed(0)}% BRL`],
+    ...state.byYear.map(y=>[y.ano,y.n,rnd(y.usd),y.brlOk?rnd(y.brl):'',y.brlOk?rnd(y.base):'',y.brlOk?rnd(y.ir):''])]});
+  const ops=[['Conta','Plataforma','Ativo','Tipo','Abertura','Fechamento','Volume','Profit','Comissão','Swap','Taxas','Líq moeda','Líq USD','PTAX','Data PTAX','Fallback','Líq BRL']];
+  state.trades.forEach(t=>ops.push([t.account,t.platform,t.symbol,t.type,t.openTime,t.closeTime,rnd(t.volume),rnd(t.profit),rnd(t.commission),rnd(t.swap),rnd(t.taxes),rnd(t.netForeign),rnd(t.netUSD,4),t.ptax?rnd(t.ptax,4):'',t.ptaxDate||'',t.ptaxFallback?'sim':'',t.netBRL==null?'':rnd(t.netBRL)]));
+  sheets.push({name:'Operações', rows:ops});
+  sheets.push({name:'Insights', rows:[['Insight'], ...A.insights.map(i=>[i])]});
+
+  if(state.inv && state.inv.entries.length){
+    const resumo=[['Conta','Moeda','Saldo atual','Aportes','Resgates','Ganho','Rentab. acumulada %','Última data']];
+    invActiveAccounts().forEach(acc=>{ const c=invCalcFor(acc); if(!c.entries.length) return;
+      resumo.push([acc.name,acc.currency,rnd(c.saldoAtual),rnd(c.aportes),rnd(c.resgates),rnd(c.gain),c.hasReturn?rnd(c.twr*100,2):'',c.lastDate||'']); });
+    sheets.push({name:'Invest Resumo', rows:resumo});
+    const lanc=[['Conta','Moeda','Data','Tipo','Valor','Rentab. período %','Ganho']];
+    invActiveAccounts().forEach(acc=>{ const c=invCalcFor(acc);
+      c.entries.forEach(e=>{ const pe=c.perEntry[e.id];
+        lanc.push([acc.name,acc.currency,e.date,e.type,rnd(e.value),pe&&pe.ret!=null?rnd(pe.ret*100,2):'',pe&&pe.gain!=null?rnd(pe.gain):'']); }); });
+    sheets.push({name:'Invest Lançamentos', rows:lanc});
+    const Y=invYieldData('native');
+    if(Y.rows.length){
+      const v=(x,d)=> x==null?'':rnd(x,d);
+      const yr=[['Mês',...Y.cols.map(x=>x.acc.name+' ('+x.cur+')'),'Total (BRL)']];
+      Y.rows.forEach(r=>yr.push([r.mes,...r.cells.map(c=>v(c)),v(r.total)]));
+      yr.push(['Total no período',...Y.cols.map(x=>v(x.gain)),v(Y.tot.gain)]);
+      yr.push(['Média por mês',...Y.cols.map(x=>v(x.avg)),v(Y.tot.avg)]);
+      yr.push(['Taxa média % a.m.',...Y.cols.map(x=>x.rate==null?'':rnd(x.rate*100,2)),Y.tot.rate==null?'':rnd(Y.tot.rate*100,2)]);
+      yr.push(['Renda mensal estimada',...Y.cols.map(x=>v(x.est)),v(Y.tot.est)]);
+      sheets.push({name:'Invest Rend Mensal', rows:yr});
+    }
+    const RK=invRiskData().filter(x=>x.risk);
+    if(RK.length){
+      const rr=[['Conta','Meses medidos','Positivos','Negativos','Melhor mês','Melhor %','Pior mês','Pior %','Oscilação (p.p.)','Maior queda %']];
+      RK.forEach(x=>{ const k=x.risk; rr.push([x.acc.name,k.n,k.pos,k.neg,k.best.mes,rnd(k.best.ret*100,2),k.worst.mes,rnd(k.worst.ret*100,2),k.sd==null?'':rnd(k.sd*100,2),rnd(k.maxDD*100,2)]); });
+      sheets.push({name:'Invest Risco', rows:rr});
+    }
+  }
+
+  const a=document.createElement('a'); a.href=URL.createObjectURL(buildXlsx(sheets));
+  a.download='forex_relatorio_'+new Date().toISOString().slice(0,10)+'.xlsx'; a.click();
+}
+
+// ---------- investimentos (saldos manuais + rentabilidade TWR) ----------
+const INV_KEY = 'forexInvestV1';
+const INV_DEFAULT_ACCOUNTS = [
+  {id:'binance',        name:'Binance',                 currency:'USD'},
+  {id:'nomad',          name:'Nomad',                   currency:'USD'},
+  {id:'picpay',         name:'PicPay',                  currency:'BRL'},
+  {id:'mt4-vt',         name:'MT4 (VT Markets)',        currency:'USD'},
+  {id:'mt5-vt',         name:'MT5 (VT Markets)',        currency:'USD'},
+  {id:'b3-nubank',      name:'B3 (Nubank)',             currency:'BRL'},
+  {id:'dolar-nubank',   name:'Dólar (Nubank)',          currency:'USD'},
+  {id:'caixinha-turbo', name:'Caixinha Turbo (Nubank)', currency:'BRL'}
+];
+function loadInv(){
+  try{
+    const v=JSON.parse(localStorage.getItem(INV_KEY));
+    if(v && Array.isArray(v.accounts) && Array.isArray(v.entries)){
+      // migração: módulo passou a ser 100% manual — remove modo automático de versões anteriores
+      let migrated=false;
+      v.accounts = v.accounts.filter(a=>{
+        // remove blocos AUTO criados pelo app que nunca receberam lançamento manual
+        if(a.autoCreated && !v.entries.some(e=>e.account===a.id)){ migrated=true; return false; }
+        return true;
+      });
+      v.accounts.forEach(a=>{ if(a.mode==='auto'){ migrated=true; } if('mode' in a) delete a.mode; if('reportAccount' in a) delete a.reportAccount; if('autoCreated' in a) delete a.autoCreated; });
+      if('suppressedAuto' in v){ delete v.suppressedAuto; migrated=true; }
+      if(migrated){ try{ localStorage.setItem(INV_KEY, JSON.stringify(v)); }catch(e){} }
+      return v;
+    }
+  }catch(e){}
+  return {accounts:INV_DEFAULT_ACCOUNTS.map(a=>Object.assign({},a)), entries:[]};
+}
+function saveInv(){ try{ localStorage.setItem(INV_KEY, JSON.stringify(state.inv)); }catch(e){ alert('Não foi possível salvar os investimentos: '+e.message); } }
+// aceita "1.234,56" (BR) e "1234.56"
+function parseMoney(s){ s=String(s||'').trim().replace(/(r\$|us\$|\$|\s)/gi,''); if(!s) return NaN;
+  if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); return parseFloat(s); }
+const fmtCur=(v,cur)=> cur==='USD' ? usd(v) : brl(v);
+const pctFmt=v=> v==null ? '—' : ((v>=0?'+':'')+(v*100).toFixed(2).replace('.',',')+'%');
+const brDate=iso=>{ const [y,m,d]=(iso||'').split('-'); return d&&m&&y ? d+'/'+m+'/'+y : iso; };
+// mesma data: respeita a ORDEM EM QUE VOCÊ LANÇOU (id crescente). O app não reordena por tipo —
+// reordenar quebrava sequências como "saldo → aporte → saldo novo" feitas no mesmo dia.
+function invSorted(list){ return list.slice().sort((a,b)=> a.date<b.date?-1 : a.date>b.date?1 : (a.id-b.id)); }
+// troca a posição de um lançamento dentro do mesmo dia (setas seguem a tabela: ▲ = mais recente)
+function moveInvEntry(id, up){
+  const e=state.inv.entries.find(x=>x.id===id); if(!e) return;
+  const day=invSorted(state.inv.entries.filter(x=>x.account===e.account && x.date===e.date));
+  const i=day.findIndex(x=>x.id===id), j=i+(up?1:-1);
+  if(j<0||j>=day.length) return;
+  const o=day[j], t=e.id; e.id=o.id; o.id=t; // ids são a chave de ordem
+  saveInv(); renderInv();
+}
+
+// núcleo TWR: rentabilidade composta apurada a cada novo Saldo (lista já ordenada)
+const DAYS_PER_MONTH = 30.4375;
+const isoDayDiff = (a,b)=> Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);
+// distribui o ganho apurado entre dois saldos pelos dias do período [de, até), mês a mês.
+// Ex.: saldo em 01/08 e novo saldo em 01/09 → o ganho inteiro cai em agosto.
+function monthDayCounts(fromIso, toIso){
+  const days = fromIso ? isoDayDiff(fromIso,toIso) : 0;
+  if(days<=0) return {days:0, cnt:{[toIso.slice(0,7)]:0}}; // período sem dias: tudo no mês do saldo
+  const cnt={}; let d=fromIso;
+  for(let i=0;i<days;i++){ const k=d.slice(0,7); cnt[k]=(cnt[k]||0)+1; d=addDays(d,1); }
+  return {days, cnt};
+}
+// acumula, por mês: ganho (valor), dias medidos e fator de rentabilidade (compõe até 1+r do período)
+function spreadPeriodByMonth(acc, fromIso, toIso, g, r){
+  const dc=monthDayCounts(fromIso,toIso);
+  for(const k in dc.cnt){
+    const w = dc.days ? dc.cnt[k]/dc.days : 1;
+    acc.monthly[k]=(acc.monthly[k]||0)+g*w;
+    acc.monthlyDays[k]=(acc.monthlyDays[k]||0)+dc.cnt[k];
+    if(r!=null && 1+r>0) acc.monthlyFactor[k]=(acc.monthlyFactor[k]==null?1:acc.monthlyFactor[k])*Math.pow(1+r,w);
+  }
+}
+// risco e consistência a partir das rentabilidades mensais (meses com 10+ dias medidos)
+function invRiskStats(c){
+  const all=Object.keys(c.monthlyFactor).sort().map(k=>({mes:k, ret:c.monthlyFactor[k]-1, days:c.monthlyDays[k]||0}));
+  const ms=all.filter(m=>m.days>=10);
+  if(!ms.length) return null;
+  const eps=1e-9, pos=ms.filter(m=>m.ret>eps).length, neg=ms.filter(m=>m.ret<-eps).length;
+  const best=ms.reduce((a,b)=>b.ret>a.ret?b:a), worst=ms.reduce((a,b)=>b.ret<a.ret?b:a);
+  const mean=ms.reduce((s,m)=>s+m.ret,0)/ms.length;
+  const sd = ms.length>1 ? Math.sqrt(ms.reduce((s,m)=>s+(m.ret-mean)*(m.ret-mean),0)/(ms.length-1)) : null;
+  let idx=1, peak=1, maxDD=0;
+  all.forEach(m=>{ idx*=1+m.ret; if(idx>peak) peak=idx; maxDD=Math.max(maxDD, 1-idx/peak); });
+  return {n:ms.length, pos, neg, best, worst, mean, sd, maxDD};
+}
+function twrFromEntries(es){
+  let base=null, flows=0, hadFlow=false, aportes=0, resgates=0, gain=0, twr=1;
+  let periodStart=null, measStart=null, lastSaldo=null, measured=false;
+  const perEntry={}, monthly={}, monthlyDays={}, monthlyFactor={};
+  es.forEach(e=>{
+    if(e.type==='aporte'){ flows+=e.value; hadFlow=true; aportes+=e.value; if(periodStart==null) periodStart=e.date; }
+    else if(e.type==='resgate'){ flows-=e.value; hadFlow=true; resgates+=e.value; if(periodStart==null) periodStart=e.date; }
+    else { // saldo
+      const invested=(base==null?0:base)+flows;
+      if(base==null && !hadFlow) perEntry[e.id]={ret:null,gain:null}; // primeiro saldo sem histórico: só define a base
+      else { const g=e.value-invested; gain+=g; const r=invested>0? g/invested : null;
+        if(r!=null) twr*=(1+r); perEntry[e.id]={ret:r,gain:g};
+        spreadPeriodByMonth({monthly,monthlyDays,monthlyFactor}, periodStart, e.date, g, r);
+        if(measStart==null) measStart=periodStart||e.date;
+        measured=true; }
+      base=e.value; flows=0; hadFlow=false; periodStart=e.date; lastSaldo=e.date;
+    }
+  });
+  const saldoAtual = base==null ? flows : base+flows;
+  // histórico medido (dias) → média mensal de ganho e taxa média ao mês (geométrica)
+  const measDays = measured ? Math.max(0, isoDayDiff(measStart,lastSaldo)) : 0;
+  const avgMonthlyGain = measured ? gain/Math.max(measDays/DAYS_PER_MONTH,1) : null;
+  const monthlyRate = (measured && measDays>=28 && twr>0) ? Math.pow(twr, DAYS_PER_MONTH/measDays)-1 : null;
+  return {entries:es, perEntry, saldoAtual, aportes, resgates, gain,
+          twr: twr-1, hasReturn: twr!==1, hasSaldo: base!=null,
+          pendingFlows:flows, lastDate: es.length?es[es.length-1].date:null,
+          monthly, monthlyDays, monthlyFactor, measured, measDays, avgMonthlyGain, monthlyRate,
+          estMonthlyIncome: monthlyRate==null ? null : saldoAtual*monthlyRate};
+}
+// saldo/rentabilidade da conta (100% manual — os relatórios são exclusivos da parte de imposto do FOREX)
+function invCalcFor(acc){
+  return twrFromEntries(invSorted(state.inv.entries.filter(e=>e.account===acc.id)));
+}
+// Conta ARQUIVADA = já teve lançamentos e o saldo atual é zero. Sai da visão, dos KPIs, das análises
+// e do Excel; volta sozinha quando receber saldo. Conta nova, ainda sem lançamentos, NÃO é arquivada.
+function invIsArchived(acc){
+  const c=invCalcFor(acc);
+  return c.entries.length>0 && Math.abs(c.saldoAtual)<0.005;
+}
+const invActiveAccounts   = ()=> state.inv.accounts.filter(a=>!invIsArchived(a));
+const invArchivedAccounts = ()=> state.inv.accounts.filter(invIsArchived);
+function reactivateInv(id){ // atalho: prepara o formulário para lançar saldo numa conta arquivada
+  setView('invest');
+  document.getElementById('invAcct').value=id;
+  document.getElementById('invType').value='saldo';
+  const v=document.getElementById('invValue'); v.scrollIntoView({block:'center'}); v.focus();
+  document.getElementById('invMsg').innerHTML='Informe o saldo atual de <b>'+(state.inv.accounts.find(a=>a.id===id)||{}).name+'</b> e clique em Adicionar — ela volta para a visão principal.';
+}
+function toggleInvArchived(){ state.invArchOpen=!state.invArchOpen; renderInvArchived(); }
+function renderInvArchived(){
+  const box=document.getElementById('invArchived'); if(!box) return;
+  const arch=invArchivedAccounts();
+  if(!arch.length){ box.innerHTML=''; return; }
+  const open=!!state.invArchOpen;
+  const rows=arch.map(a=>{ const c=invCalcFor(a);
+    const ult=c.entries.filter(e=>e.type==='saldo').slice(-2,-1)[0]; // saldo anterior ao zero
+    return `<tr><td class="l">${a.name}</td><td class="l muted">${a.currency==='USD'?'US$':'R$'}</td>
+      <td class="l muted">${c.lastDate?brDate(c.lastDate):'—'}</td><td>${c.entries.length}</td>
+      <td class="muted">${ult?fmtCur(ult.value,a.currency):'—'}</td>
+      <td style="white-space:nowrap"><span style="cursor:pointer;color:var(--accent);margin-right:12px" onclick="reactivateInv('${a.id}')">＋ lançar saldo</span><span style="cursor:pointer;color:var(--neg)" onclick="delInvAccount('${a.id}')">excluir conta</span></td></tr>`; }).join('');
+  box.innerHTML=`<div class="acctblock" style="margin-top:6px">
+    <div class="accthead" style="cursor:pointer;user-select:none" onclick="toggleInvArchived()">
+      <div><span class="chev">${open?'▾':'▸'}</span> <b>🗄 Contas arquivadas</b> <span class="subtle">· ${arch.length} com saldo zero — fora da visão e das análises</span></div></div>
+    <div class="acctbody" style="display:${open?'block':'none'}">
+      <div class="scrollx"><table><thead><tr><th class="l">Conta</th><th class="l">Moeda</th><th class="l">Zerada em</th><th>Lançamentos</th><th>Último saldo antes de zerar</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="subtle" style="padding:8px 14px">O histórico continua guardado (e no backup). Lance um saldo para a conta voltar à visão, ou exclua-a.</div>
+    </div></div>`;
+}
+
+async function loadInvPtax(){
+  const today=new Date().toISOString().slice(0,10);
+  try{ const fresh=await fetchPtaxRange(today,today); const c=Object.assign(loadCache(),fresh); saveCache(c); }catch(e){}
+  const r=resolvePtax(today, loadCache());
+  if(r) state.invPtax={venda:r.venda, date:r.date};
+  renderInv();
+}
+
+function addInvEntry(){
+  const date=document.getElementById('invDate').value;
+  const account=document.getElementById('invAcct').value;
+  const type=document.getElementById('invType').value;
+  const value=parseMoney(document.getElementById('invValue').value);
+  const msg=document.getElementById('invMsg');
+  if(!date){ msg.innerHTML='<span class="neg">Informe a data.</span>'; return; }
+  if(!account){ msg.innerHTML='<span class="neg">Selecione a conta.</span>'; return; }
+  if(isNaN(value) || value<0 || (type!=='saldo' && value===0)){ msg.innerHTML='<span class="neg">Valor inválido.</span>'; return; }
+  state.inv.entries.push({id:Date.now()+Math.random(), account, date, type, value});
+  saveInv();
+  const acc=state.inv.accounts.find(a=>a.id===account);
+  const lbl={saldo:'Saldo',aporte:'Aporte',resgate:'Resgate'}[type];
+  msg.innerHTML=`<span class="pos">✓ ${lbl} de ${fmtCur(value,acc.currency)} em ${acc.name} (${brDate(date)}) registrado.</span>`;
+  document.getElementById('invValue').value='';
+  renderInv();
+}
+function delInvEntry(id){
+  const e=state.inv.entries.find(x=>x.id===id); if(!e) return;
+  const acc=state.inv.accounts.find(a=>a.id===e.account);
+  if(!confirm('Remover o lançamento de '+brDate(e.date)+' ('+e.type+' '+fmtCur(e.value,acc?acc.currency:'BRL')+')?')) return;
+  state.inv.entries=state.inv.entries.filter(x=>x.id!==id); saveInv(); renderInv();
+}
+function addInvAccount(){
+  const name=document.getElementById('invNewName').value.trim();
+  const cur=document.getElementById('invNewCur').value;
+  if(!name){ alert('Dê um nome à conta.'); return; }
+  const id=name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||('conta-'+Date.now());
+  if(state.inv.accounts.some(a=>a.id===id || a.name.toLowerCase()===name.toLowerCase())){ alert('Já existe uma conta com esse nome.'); return; }
+  state.inv.accounts.push({id,name,currency:cur}); saveInv();
+  document.getElementById('invNewName').value='';
+  renderInv();
+  document.getElementById('invAcct').value=id;
+}
+// renomeia só o rótulo — o id (que liga os lançamentos à conta) continua o mesmo
+function renameInvAccount(id){
+  const acc=state.inv.accounts.find(a=>a.id===id); if(!acc) return;
+  const novo=prompt('Novo nome para a conta:', acc.name);
+  if(novo===null) return;                       // cancelou
+  const nome=novo.trim();
+  if(!nome){ alert('O nome não pode ficar vazio.'); return; }
+  if(nome===acc.name) return;
+  if(state.inv.accounts.some(a=>a.id!==id && a.name.toLowerCase()===nome.toLowerCase())){
+    alert('Já existe outra conta com esse nome.'); return; }
+  acc.name=nome; saveInv(); renderInv();
+}
+function delInvAccount(id){
+  const acc=state.inv.accounts.find(a=>a.id===id); if(!acc) return;
+  const n=state.inv.entries.filter(e=>e.account===id).length;
+  if(!confirm('Excluir a conta "'+acc.name+'"'+(n?' e seus '+n+' lançamento(s)':'')+'? Essa ação não pode ser desfeita (a menos que você tenha um backup).')) return;
+  state.inv.accounts=state.inv.accounts.filter(a=>a.id!==id);
+  state.inv.entries=state.inv.entries.filter(e=>e.account!==id);
+  saveInv(); renderInv();
+}
+function setInvCurrency(id,cur){ const a=state.inv.accounts.find(x=>x.id===id); if(a){ a.currency=cur; saveInv(); renderInv(); } }
+function toggleInv(id){ if(state.invCollapsed.has(id)) state.invCollapsed.delete(id); else state.invCollapsed.add(id); renderInv(); }
+
+function renderInv(){
+  const inv=state.inv; if(!inv) return;
+  const sel=document.getElementById('invAcct'); const keep=sel.value;
+  // o formulário lista TODAS as contas (inclusive arquivadas, para poder lançar saldo e reativá-las)
+  sel.innerHTML=inv.accounts.map(a=>`<option value="${a.id}">${a.name} (${a.currency==='USD'?'US$':'R$'})${invIsArchived(a)?' · arquivada':''}</option>`).join('');
+  if([...sel.options].some(o=>o.value===keep)) sel.value=keep;
+  if(!document.getElementById('invDate').value) document.getElementById('invDate').value=new Date().toISOString().slice(0,10);
+
+  const activeAccs=invActiveAccounts();
+  const calcs=activeAccs.map(a=>({acc:a, c:invCalcFor(a), cur:a.currency}));
+  // KPIs consolidados
+  let brlTot=0, usdTot=0;
+  calcs.forEach(x=>{ if(x.cur==='USD') usdTot+=x.c.saldoAtual; else brlTot+=x.c.saldoAtual; });
+  const p=state.invPtax;
+  const patrimonio = usdTot>0 ? (p? brlTot+usdTot*p.venda : null) : brlTot;
+  const activeIds=new Set(activeAccs.map(a=>a.id));
+  const nEntries=inv.entries.filter(e=>activeIds.has(e.account)).length;
+  const nArch=inv.accounts.length-activeAccs.length;
+  document.getElementById('invKpis').innerHTML = nEntries===0 ? '' : `
+    <div class="kpi"><div class="lbl">Patrimônio total</div><div class="val">${patrimonio==null?'—':brl(patrimonio)}</div>
+      <div class="sub">${usdTot>0 ? (p? 'US$ convertido pelo PTAX '+num(p.venda)+' ('+brDate(p.date)+')' : 'aguardando PTAX para converter US$') : 'só contas em R$'}</div></div>
+    <div class="kpi"><div class="lbl">Contas em R$</div><div class="val">${brl(brlTot)}</div></div>
+    <div class="kpi"><div class="lbl">Contas em US$</div><div class="val">${usd(usdTot)}</div></div>
+    <div class="kpi"><div class="lbl">Lançamentos</div><div class="val">${nEntries}</div><div class="sub">${activeAccs.length} contas${nArch?' · '+nArch+' arquivada(s)':''}</div></div>`;
+
+  // blocos por conta
+  document.getElementById('invBlocks').innerHTML = calcs.map(({acc,c,cur})=>{
+    const collapsed=state.invCollapsed.has(acc.id);
+    const dayGroups={}; c.entries.forEach(e=>{ (dayGroups[e.date] ||= []).push(e); }); // já cronológicos
+    const rows = c.entries.slice().reverse().map(e=>{
+      const pe=c.perEntry[e.id];
+      const tlbl={saldo:'Saldo',aporte:'<span class="muted">Aporte</span>',resgate:'<span class="muted">Resgate</span>'}[e.type];
+      const g=dayGroups[e.date], gi=g.indexOf(e), multi=g.length>1;
+      const arrow=(on,up,ch)=>`<span title="${up?'mais recente no dia':'mais antigo no dia'}" style="opacity:${on?.85:.2};${on?'cursor:pointer':''}" ${on?`onclick="moveInvEntry(${e.id},${up})"`:''}>${ch}</span>`;
+      const ordCell = multi
+        ? `<span class="subtle" title="ordem dentro do dia — a rentabilidade segue esta sequência">${gi+1}º</span> ${arrow(gi<g.length-1,true,'▲')}${arrow(gi>0,false,'▼')}`
+        : '';
+      return `<tr><td class="l">${brDate(e.date)} ${ordCell}</td><td class="l">${tlbl}</td>
+        <td>${fmtCur(e.value,cur)}</td>
+        <td class="${pe&&pe.ret!=null?cls(pe.ret):'muted'}">${e.type==='saldo'?pctFmt(pe?pe.ret:null):''}</td>
+        <td class="${pe&&pe.gain!=null?cls(pe.gain):'muted'}">${e.type==='saldo'&&pe&&pe.gain!=null?fmtCur(pe.gain,cur):''}</td>
+        <td><span style="cursor:pointer;color:var(--neg);font-weight:700" onclick="delInvEntry(${e.id})">✕</span></td></tr>`;
+    }).join('');
+    const empty = c.entries.length===0;
+    return `<div class="acctblock">
+      <div class="accthead" style="cursor:pointer;user-select:none" onclick="toggleInv('${acc.id}')">
+        <div><span class="chev">${collapsed?'▸':'▾'}</span> <b>${acc.name}</b>
+          <span class="subtle">· ${cur==='USD'?'US$':'R$'}${c.lastDate?' · atualizado '+brDate(c.lastDate):''}</span></div>
+        <div class="acctnums">${empty?'<span class="muted">sem lançamentos</span>':
+          `Saldo: <b>${fmtCur(c.saldoAtual,cur)}</b>
+           · Rentab.: <span class="${c.hasReturn?cls(c.twr):'muted'}">${c.hasReturn?pctFmt(c.twr):'—'}</span>
+           · Ganho: <span class="${cls(c.gain)}">${fmtCur(c.gain,cur)}</span>`}</div>
+      </div>
+      <div class="acctbody" style="display:${collapsed?'none':'block'}">
+        ${empty ? '<div class="subtle" style="padding:10px 14px">Nenhum lançamento ainda. Registre um <b>Saldo</b> para começar.</div>' :
+        `<table><thead><tr><th class="l">Data</th><th class="l">Tipo</th><th>Valor</th><th>Rentab. período</th><th>Ganho</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+         ${c.pendingFlows!==0?'<div class="subtle" style="padding:8px 14px">⚠️ Há '+fmtCur(Math.abs(c.pendingFlows),cur)+' em '+(c.pendingFlows>0?'aportes':'resgates')+' após o último saldo — registre um novo Saldo para apurar a rentabilidade.</div>':''}`}
+        <div style="padding:6px 14px 10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+          <label class="subtle">Moeda <select onchange="setInvCurrency('${acc.id}',this.value)" onclick="event.stopPropagation()">
+            <option value="BRL" ${acc.currency==='BRL'?'selected':''}>R$</option>
+            <option value="USD" ${acc.currency==='USD'?'selected':''}>US$</option></select></label>
+          <span class="subtle" style="cursor:pointer;color:var(--accent)" onclick="renameInvAccount('${acc.id}')">✎ renomear</span>
+          <span class="subtle" style="cursor:pointer;color:var(--neg)" onclick="delInvAccount('${acc.id}')">excluir conta</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  renderInvArchived();
+  renderInvAnalysis();
+}
+
+// ---------- análises dos investimentos ----------
+// valor da conta no fim do mês: último saldo até ali + fluxos posteriores (carrega adiante)
+function accountValueAtMonth(es, monthKey){
+  let base=null, flows=0, any=false;
+  for(const e of es){
+    if(e.date.slice(0,7)>monthKey) break;
+    any=true;
+    if(e.type==='saldo'){ base=e.value; flows=0; }
+    else flows += (e.type==='aporte'? e.value : -e.value);
+  }
+  if(!any) return null; // conta ainda não existia nesse mês
+  return base==null ? flows : base+flows;
+}
+
+function invLineChart(pts){
+  if(pts.length<2) return '<div class="subtle">Registre saldos em pelo menos 2 meses diferentes para ver a evolução do patrimônio.</div>';
+  const per=76, pad=52, W=Math.max(380,(pts.length-1)*per+pad*2), H=215;
+  const vals=pts.map(p=>p.val);
+  const max=Math.max(...vals), min=Math.min(...vals,0), span=(max-min)||1;
+  const x=i=>pad+i*per, y=v=>H-42-((v-min)/span)*(H-76);
+  const line=pts.map((p,i)=>`${x(i)},${y(p.val)}`).join(' ');
+  const area=`${x(0)},${H-42} ${line} ${x(pts.length-1)},${H-42}`;
+  const dots=pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.val)}" r="3.2" fill="var(--accent)"><title>${p.mes}: ${brl(p.val)}</title></circle>`).join('');
+  const labels=pts.map((p,i)=>`<text x="${x(i)}" y="${H-24}" fill="var(--muted)" font-size="10" text-anchor="middle">${p.mes}</text>`).join('');
+  const marks=[...new Set([0, pts.length-1, vals.indexOf(max)])];
+  const valLabels=marks.map(i=>`<text x="${x(i)}" y="${y(pts[i].val)-9}" fill="var(--txt)" font-size="10.5" font-weight="600" text-anchor="middle">${brl(pts[i].val)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;background:var(--panel);border:1px solid var(--line);border-radius:10px">
+    <polygon points="${area}" fill="var(--accent)" opacity=".09"/>
+    <polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    ${dots}${labels}${valLabels}
+    <text x="${pad-38}" y="16" fill="var(--muted)" font-size="10">Patrimônio no fim de cada mês (US$ convertido pelo PTAX atual)</text>
+  </svg>`;
+}
+
+// ---------- rendimento mensal por conta (quanto cada investimento gera por mês) ----------
+const INV_YIELD_CUR_KEY='forexInvYieldCurV1';
+function invYieldMode(){ const m=localStorage.getItem(INV_YIELD_CUR_KEY); return ['BRL','USD','native'].includes(m)?m:'BRL'; }
+function setInvYieldCur(m){ try{ localStorage.setItem(INV_YIELD_CUR_KEY,m); }catch(e){} renderInvAnalysis(); }
+// mode: 'BRL' | 'USD' (tudo convertido pelo PTAX atual) | 'native' (cada conta na sua moeda; total em R$)
+function invYieldData(mode){
+  const rate=state.invPtax?state.invPtax.venda:null;
+  const conv=(v,from,to)=> v==null?null : from===to? v : rate==null? null : (from==='USD'? v*rate : v/rate);
+  const totCur = mode==='native' ? 'BRL' : mode;
+  const cols=invActiveAccounts().map(a=>({acc:a,c:invCalcFor(a)})).filter(x=>x.c.measured).map(x=>{
+    const cur = mode==='native' ? x.acc.currency : mode, f=x.acc.currency;
+    return { acc:x.acc, c:x.c, cur,
+      gain:conv(x.c.gain,f,cur), avg:conv(x.c.avgMonthlyGain,f,cur), rate:x.c.monthlyRate, est:conv(x.c.estMonthlyIncome,f,cur),
+      tGain:conv(x.c.gain,f,totCur), tAvg:conv(x.c.avgMonthlyGain,f,totCur), tEst:conv(x.c.estMonthlyIncome,f,totCur), tSaldo:conv(x.c.saldoAtual,f,totCur) };
+  });
+  const months=[...new Set(cols.flatMap(x=>Object.keys(x.c.monthly)))].sort();
+  const rows=months.map(mo=>{ let tot=0, ok=true;
+    const cells=cols.map(x=>{ const raw=x.c.monthly[mo]; if(raw==null) return null;
+      const t=conv(raw,x.acc.currency,totCur); if(t==null) ok=false; else tot+=t;
+      return conv(raw,x.acc.currency,x.cur); });
+    return {mes:mo, cells, total: ok?tot:null}; });
+  const sum=(k)=> cols.some(x=>x[k]==null) ? null : cols.reduce((s,x)=>s+x[k],0);
+  // renda estimada e taxa do portfólio consideram só as contas com 1+ mês de histórico
+  const rated=cols.filter(x=>x.rate!=null && x.tEst!=null && x.tSaldo!=null);
+  const estTot = rated.length ? rated.reduce((s,x)=>s+x.tEst,0) : null;
+  const saldoRated = rated.reduce((s,x)=>s+x.tSaldo,0);
+  return { mode, totCur, cols, rows, rate,
+    tot:{ gain:sum('tGain'), avg:sum('tAvg'), est:estTot, rate:(estTot!=null && saldoRated>0)? estTot/saldoRated : null, ratedCount:rated.length } };
+}
+function renderInvYield(){
+  const mode=invYieldMode(), Y=invYieldData(mode);
+  document.querySelectorAll('#invYieldSeg button').forEach(b=>b.classList.toggle('on', b.dataset.m===mode));
+  const tbl=document.getElementById('tblInvYield'), note=document.getElementById('invYieldNote'), chart=document.getElementById('invYieldChart');
+  if(!Y.cols.length){
+    tbl.innerHTML=''; chart.innerHTML='';
+    note.innerHTML='Ainda não há rendimento apurado. Ele aparece quando uma conta tem <b>dois saldos</b> (o segundo mede quanto rendeu desde o primeiro).';
+    return Y;
+  }
+  const curMonth=new Date().toISOString().slice(0,7);
+  const cell=(v,cur)=> v==null ? '<td class="muted">—</td>' : `<td class="${cls(v)}">${fmtCur(v,cur)}</td>`;
+  const totLabel = 'Total ('+(Y.totCur==='USD'?'US$':'R$')+')';
+  const head=`<thead><tr><th class="l">Mês</th>${Y.cols.map(x=>`<th>${x.acc.name}${mode==='native'?' <span class="subtle">('+(x.cur==='USD'?'US$':'R$')+')</span>':''}</th>`).join('')}<th>${totLabel}</th></tr></thead>`;
+  const body=Y.rows.map(r=>`<tr><td class="l">${monthLabel(r.mes)}${r.mes===curMonth?' <span class="subtle">(parcial)</span>':''}</td>${r.cells.map((v,i)=>cell(v,Y.cols[i].cur)).join('')}${cell(r.total,Y.totCur).replace('<td class="','<td style="font-weight:700" class="')}</tr>`).join('');
+  const pctCell=v=> v==null ? '<td class="muted">—</td>' : `<td class="${cls(v)}">${pctFmt(v)}</td>`;
+  const foot=`<tfoot>
+    <tr><td class="l">Total no período</td>${Y.cols.map(x=>cell(x.gain,x.cur)).join('')}${cell(Y.tot.gain,Y.totCur)}</tr>
+    <tr><td class="l">Média por mês</td>${Y.cols.map(x=>cell(x.avg,x.cur)).join('')}${cell(Y.tot.avg,Y.totCur)}</tr>
+    <tr><td class="l">Taxa média ao mês</td>${Y.cols.map(x=>pctCell(x.rate)).join('')}${pctCell(Y.tot.rate)}</tr>
+    <tr><td class="l" title="saldo atual × taxa média ao mês">Renda mensal estimada</td>${Y.cols.map(x=>cell(x.est,x.cur)).join('')}${cell(Y.tot.est,Y.totCur)}</tr>
+  </tfoot>`;
+  tbl.innerHTML=head+'<tbody>'+body+'</tbody>'+foot;
+  const semTaxa=Y.cols.filter(x=>x.rate==null).map(x=>x.acc.name);
+  note.innerHTML = 'O ganho medido em cada <b>Saldo</b> é distribuído pelos dias do período em que ocorreu (saldo em 01/08 e novo saldo em 01/09 → rendimento de agosto). '+
+    '<b>Renda mensal estimada</b> = saldo atual × taxa média ao mês — é o quanto a conta tende a gerar por mês no ritmo observado até aqui; não é garantia de resultado futuro. '+
+    (mode!=='native'||Y.cols.some(x=>x.acc.currency==='USD') ? (Y.rate!=null ? 'Conversão US$⇄R$ pelo PTAX atual ('+num(Y.rate)+'). ' : 'Aguardando PTAX para converter. ') : '')+
+    (semTaxa.length ? '<br>Sem taxa ainda (menos de 1 mês de histórico): '+semTaxa.join(', ')+'.' : '');
+  let cum=0; const pts=Y.rows.filter(r=>r.total!=null).map(r=>{ cum+=r.total; return {mes:r.mes, usd:r.total, cum}; });
+  const f=v=>fmtCur(v,Y.totCur);
+  chart.innerHTML = pts.length ? barChart(pts,{caption:'Barras: rendimento total do mês ('+(Y.totCur==='USD'?'US$':'R$')+') · Linha: acumulado', fmt:f}) : '';
+  return Y;
+}
+
+// ---------- risco e consistência por conta ----------
+function invRiskData(){
+  return invActiveAccounts().map(a=>({acc:a, c:invCalcFor(a)})).filter(x=>x.c.measured)
+    .map(x=>Object.assign(x,{risk:invRiskStats(x.c)}));
+}
+function renderInvRisk(){
+  const R=invRiskData(), tbl=document.getElementById('tblInvRisk'), note=document.getElementById('invRiskNote');
+  if(!R.length){ tbl.innerHTML=''; note.textContent='Aparece quando houver rendimento apurado (dois saldos na mesma conta).'; return R; }
+  const pp=v=>(v*100).toFixed(2).replace('.',',')+' p.p.';
+  const mm=m=>`<span class="${cls(m.ret)}">${pctFmt(m.ret)}</span> <span class="subtle">${m.mes}</span>`;
+  const rows=R.map(x=>{ const k=x.risk;
+    if(!k) return `<tr><td class="l">${x.acc.name}</td><td class="muted" colspan="7" style="text-align:left">ainda sem um mês com 10+ dias medidos</td></tr>`;
+    return `<tr><td class="l">${x.acc.name}</td><td>${k.n}</td>
+      <td class="${k.pos?'pos':'muted'}">${k.pos}</td><td class="${k.neg?'neg':'muted'}">${k.neg}</td>
+      <td>${mm(k.best)}</td><td>${mm(k.worst)}</td>
+      <td>${k.sd==null?'<span class="muted">—</span>':'± '+pp(k.sd)}</td>
+      <td class="${k.maxDD>1e-9?'neg':'muted'}">${k.maxDD>1e-9?'-'+(k.maxDD*100).toFixed(2).replace('.',',')+'%':'sem queda'}</td></tr>`; }).join('');
+  tbl.innerHTML=`<thead><tr><th class="l">Conta</th><th>Meses medidos</th><th>Positivos</th><th>Negativos</th><th>Melhor mês</th><th>Pior mês</th>
+    <th title="desvio-padrão da rentabilidade mensal">Oscilação</th><th title="maior perda acumulada do pico ao vale">Maior queda</th></tr></thead><tbody>${rows}</tbody>`;
+  note.innerHTML='Baseado na rentabilidade (%) de cada mês, que não depende do tamanho do saldo. Entram os meses com <b>10 ou mais dias medidos</b>. '+
+    '<b>Oscilação</b> é o desvio-padrão da rentabilidade mensal (precisa de 2+ meses): quanto menor, mais previsível a renda. '+
+    '<b>Maior queda</b> é a maior perda acumulada entre um pico e o vale seguinte.';
+  return R;
+}
+
+function renderInvAnalysis(){
+  const card=document.getElementById('invAnalysisCard');
+  const inv=state.inv; if(!inv) return;
+  const accs = invActiveAccounts().map(a=>({acc:a, c:invCalcFor(a)})).filter(x=>x.c.entries.length>0);
+  if(accs.length===0){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const rate = state.invPtax ? state.invPtax.venda : null;
+  const toBRL = (v,cur)=> cur==='USD' ? (rate!=null ? v*rate : null) : v;
+  accs.forEach(x=>{ x.brl = toBRL(x.c.saldoAtual, x.acc.currency); x.gainBrl = toBRL(x.c.gain, x.acc.currency); });
+  const allBrlOk = accs.every(x=>x.brl!=null);
+  const totalBRL = allBrlOk ? accs.reduce((s,x)=>s+x.brl,0) : null;
+
+  // KPIs de decisão
+  // saldo zerado = conta fora de uso: não concorre a rankings ("menor saldo", rentabilidade, ganho)
+  // nem a "desatualizada". A rentabilidade de uma conta zerada costuma vir -100%, o que poluiria o ranking.
+  const isZeroed = x => Math.abs(x.c.saldoAtual) < 0.005;
+  const withRet = accs.filter(x=>x.c.hasReturn && !isZeroed(x));
+  const best  = withRet.length ? withRet.reduce((a,b)=>b.c.twr>a.c.twr?b:a) : null;
+  const worst = withRet.length ? withRet.reduce((a,b)=>b.c.twr<a.c.twr?b:a) : null;
+  const withBrl = accs.filter(x=>x.brl!=null);
+  const inUse   = withBrl.filter(x=>!isZeroed(x));
+  const lowest  = inUse.length ? inUse.reduce((a,b)=>b.brl<a.brl?b:a) : null;
+  const zeroed  = accs.filter(isZeroed);
+  const highest = withBrl.length ? withBrl.reduce((a,b)=>b.brl>a.brl?b:a) : null;
+  const withGain = accs.filter(x=>x.gainBrl!=null);   // total do portfólio usa todas (histórico real)
+  const gainRank = withGain.filter(x=>!isZeroed(x));   // ranking só com contas em uso
+  const bestGain = gainRank.length ? gainRank.reduce((a,b)=>b.gainBrl>a.gainBrl?b:a) : null;
+  let wTwr=null; // rentabilidade média ponderada pelo saldo
+  const wr = withBrl.filter(x=>x.c.hasReturn && x.brl>0);
+  if(wr.length){ const wsum=wr.reduce((s,x)=>s+x.brl,0); if(wsum>0) wTwr = wr.reduce((s,x)=>s+x.c.twr*x.brl,0)/wsum; }
+  const kpi=(lbl,val,color,sub)=>`<div class="kpi"><div class="lbl">${lbl}</div><div class="val" style="font-size:17px;${color?'color:'+color:''}">${val}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`;
+  // rendimento mensal (tabela + gráfico) e indicadores de renda
+  renderInvYield();
+  const RK=renderInvRisk().filter(x=>x.risk);
+  const YB=invYieldData('BRL');
+  const usdEq = v => (v!=null && rate) ? '≈ '+usd(v/rate) : '';
+  document.getElementById('invAnaKpis').innerHTML =
+    kpi('Renda mensal estimada', YB.tot.est==null?'—':brl(YB.tot.est), YB.tot.est==null?'':(YB.tot.est>=0?'var(--pos)':'var(--neg)'),
+        YB.tot.est==null?'precisa de 1+ mês de histórico':(usdEq(YB.tot.est)+' · saldo atual × taxa média')) +
+    kpi('Rendimento médio / mês', YB.tot.avg==null?'—':brl(YB.tot.avg), YB.tot.avg==null?'':(YB.tot.avg>=0?'var(--pos)':'var(--neg)'),
+        YB.tot.avg==null?(YB.cols.length?'aguardando PTAX':'precisa de 2+ saldos'):(usdEq(YB.tot.avg)+' · realizado até aqui')) +
+    kpi('Taxa média do portfólio', YB.tot.rate==null?'—':pctFmt(YB.tot.rate)+' a.m.', YB.tot.rate==null?'':(YB.tot.rate>=0?'var(--pos)':'var(--neg)'), 'ponderada pelo saldo') +
+    kpi('Maior rentabilidade', best?pctFmt(best.c.twr):'—', best?(best.c.twr>=0?'var(--pos)':'var(--neg)'):'', best?best.acc.name:'precisa de 2+ saldos') +
+    kpi('Menor rentabilidade', worst?pctFmt(worst.c.twr):'—', worst?(worst.c.twr<0?'var(--neg)':''):'', worst?worst.acc.name:'precisa de 2+ saldos') +
+    kpi('Maior saldo', highest?brl(highest.brl):'—', '', highest?highest.acc.name:'') +
+    kpi('Menor saldo', lowest?brl(lowest.brl):'—', 'var(--warn)', lowest?lowest.acc.name+(zeroed.length?' · '+(zeroed.length===1?'1 conta zerada ignorada':zeroed.length+' contas zeradas ignoradas'):''):'nenhuma conta com saldo') +
+    kpi('Maior ganho', bestGain?brl(bestGain.gainBrl):'—', bestGain?(bestGain.gainBrl>=0?'var(--pos)':'var(--neg)'):'', bestGain?bestGain.acc.name:'') +
+    kpi('Rentab. média ponderada', wTwr==null?'—':pctFmt(wTwr), wTwr!=null?(wTwr>=0?'var(--pos)':'var(--neg)'):'', 'do portfólio, pelo saldo');
+
+  // gráfico de evolução do patrimônio (mês a mês)
+  let pts=[];
+  const allMonths = inv.entries.map(e=>e.date.slice(0,7)).sort();
+  let chartHtml='';
+  if(rate==null && accs.some(x=>x.acc.currency==='USD')){
+    chartHtml='<div class="subtle">Aguardando cotação PTAX para converter as contas em US$…</div>';
+  } else if(allMonths.length){
+    const firstM=allMonths[0], lastM=allMonths[allMonths.length-1];
+    const months=[]; let m=firstM;
+    while(m<=lastM && months.length<240){ months.push(m); const [yy,mm]=m.split('-').map(Number); m = mm===12 ? (yy+1)+'-01' : yy+'-'+String(mm+1).padStart(2,'0'); }
+    pts = months.map(mo=>{ let tot=0;
+      accs.forEach(x=>{ const v=accountValueAtMonth(x.c.entries, mo); if(v!=null){ const b=toBRL(v,x.acc.currency); if(b!=null) tot+=b; } });
+      return {mes:mo, val:tot}; });
+    chartHtml = invLineChart(pts);
+  }
+  document.getElementById('invAnaChart').innerHTML = chartHtml;
+
+  // tabela de alocação
+  const staleDays = d => Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/86400000);
+  const sorted = accs.slice().sort((a,b)=>((b.brl==null?-1:b.brl)-(a.brl==null?-1:a.brl)));
+  const rows = sorted.map(x=>{
+    const pct = (totalBRL && x.brl!=null && totalBRL>0) ? x.brl/totalBRL : null;
+    const dias = x.c.lastDate ? staleDays(x.c.lastDate) : null;
+    return `<tr><td class="l">${x.acc.name}</td>
+      <td>${fmtCur(x.c.saldoAtual,x.acc.currency)}</td>
+      <td>${x.brl==null?'—':brl(x.brl)}</td>
+      <td>${pct==null?'—':(pct*100).toFixed(1).replace('.',',')+'%'}</td>
+      <td class="${x.c.hasReturn?cls(x.c.twr):'muted'}">${x.c.hasReturn?pctFmt(x.c.twr):'—'}</td>
+      <td class="${cls(x.c.gain)}">${fmtCur(x.c.gain,x.acc.currency)}</td>
+      <td class="l muted">${x.c.lastDate? brDate(x.c.lastDate)+(isZeroed(x)?' <span class="subtle">· fora de uso</span>':(dias!=null&&dias>45?' <span class="flag">⚠️ desatualizado</span>':'')) : '—'}</td></tr>`;
+  }).join('');
+  document.getElementById('tblInvAlloc').innerHTML =
+    `<thead><tr><th class="l">Conta</th><th>Saldo</th><th>Saldo (R$)</th><th>% do patrimônio</th><th>Rentab. acum.</th><th>Ganho</th><th class="l">Última atualização</th></tr></thead><tbody>${rows}</tbody>`;
+
+  // insights para decisão
+  const ins=[];
+  if(totalBRL!=null) ins.push(`Patrimônio total: <b>${brl(totalBRL)}</b> em ${accs.length} conta(s) com lançamentos.`);
+  if(highest && totalBRL>0){ const cpct=highest.brl/totalBRL;
+    if(cpct>0.5) ins.push(`⚠️ <b>Concentração:</b> ${(cpct*100).toFixed(0)}% do patrimônio está em <b>${highest.acc.name}</b>. Diversificar reduz o impacto de um resultado ruim numa conta só.`);
+    else ins.push(`Diversificação razoável: a maior posição (${highest.acc.name}) representa ${(cpct*100).toFixed(0)}% do patrimônio.`); }
+  if(best && worst && best!==worst)
+    ins.push(`<b>${best.acc.name}</b> rende ${pctFmt(best.c.twr)} contra ${pctFmt(worst.c.twr)} de <b>${worst.acc.name}</b>. ${worst.c.twr<0?'Avalie se vale manter dinheiro numa conta com rendimento negativo — ou defina um prazo para reavaliar.':'Considere direcionar novos aportes para onde o rendimento é maior, pesando o risco de cada conta.'}`);
+  if(YB.tot.est!=null) ins.push(`<b>Renda mensal estimada:</b> no ritmo observado, o patrimônio atual gera cerca de <b class="${cls(YB.tot.est)}">${brl(YB.tot.est)}</b> por mês${rate?' ('+usd(YB.tot.est/rate)+')':''} — taxa média de ${pctFmt(YB.tot.rate)} a.m.`);
+  const zeroIds=new Set(zeroed.map(x=>x.acc.id));
+  const comAvg=YB.cols.filter(x=>x.tAvg!=null && !zeroIds.has(x.acc.id));
+  if(comAvg.length>1){ const g=comAvg.reduce((a,b)=>b.tAvg>a.tAvg?b:a);
+    ins.push(`Quem mais gera renda hoje: <b>${g.acc.name}</b>, com média de <b class="${cls(g.tAvg)}">${brl(g.tAvg)}</b> por mês.`); }
+  const comTaxa=YB.cols.filter(x=>x.rate!=null && !zeroIds.has(x.acc.id));
+  if(comTaxa.length>1){ const t=comTaxa.reduce((a,b)=>b.rate>a.rate?b:a), p=comTaxa.reduce((a,b)=>b.rate<a.rate?b:a);
+    ins.push(`Maior taxa mensal: <b>${t.acc.name}</b> (${pctFmt(t.rate)} a.m.) · menor: <b>${p.acc.name}</b> (${pctFmt(p.rate)} a.m.). Taxa alta sobre saldo pequeno gera pouca renda — veja as duas coisas juntas na tabela de rendimento mensal.`); }
+  const comNeg=RK.filter(x=>x.risk.neg>0);
+  if(comNeg.length) ins.push('⚠️ <b>Meses negativos:</b> '+comNeg.map(x=>`${x.acc.name} (${x.risk.neg} de ${x.risk.n}, pior ${pctFmt(x.risk.worst.ret)} em ${x.risk.worst.mes})`).join('; ')+'.');
+  const semNeg=RK.filter(x=>x.risk.neg===0 && x.risk.n>=3);
+  if(semNeg.length) ins.push('Sem nenhum mês negativo: '+semNeg.map(x=>`<b>${x.acc.name}</b> (${x.risk.n} meses)`).join(', ')+'.');
+  const comSd=RK.filter(x=>x.risk.sd!=null && x.risk.n>=3);
+  if(comSd.length>1){ const e=comSd.reduce((a,b)=>b.risk.sd<a.risk.sd?b:a), o=comSd.reduce((a,b)=>b.risk.sd>a.risk.sd?b:a);
+    ins.push(`Renda mais estável: <b>${e.acc.name}</b> (oscilação de ± ${(e.risk.sd*100).toFixed(2).replace('.',',')} p.p. ao mês) · mais oscilante: <b>${o.acc.name}</b> (± ${(o.risk.sd*100).toFixed(2).replace('.',',')} p.p.).`); }
+  if(lowest) ins.push(`Conta com saldo mais baixo (entre as que estão em uso): <b>${lowest.acc.name}</b> (${brl(lowest.brl)})${lowest.brl<0?' — saldo negativo.':'.'}`);
+  const arqN=invArchivedAccounts().length;
+  if(arqN) ins.push(`${arqN} conta(s) arquivada(s) por estar(em) com saldo zero — fora destas análises. Veja em <b>🗄 Contas arquivadas</b>.`);
+  const ganhoBrl = withGain.reduce((s,x)=>s+x.gainBrl,0);
+  if(withGain.length) ins.push(`Rendimento acumulado do portfólio: <b class="${cls(ganhoBrl)}">${brl(ganhoBrl)}</b> — o restante do patrimônio veio de aportes/saldos iniciais.${ganhoBrl<0?' ⚠️ Rendimento negativo: o portfólio está devolvendo dinheiro.':''}`);
+  if(pts.length>=2){ const a=pts[pts.length-2].val, b=pts[pts.length-1].val;
+    ins.push(`No último mês (${pts[pts.length-1].mes}) o patrimônio ${b>=a?'cresceu':'caiu'} <b>${brl(Math.abs(b-a))}</b>${a>0?' ('+((b-a)/a*100).toFixed(1).replace('.',',')+'%)':''}.`); }
+  const stale = accs.filter(x=>!isZeroed(x) && x.c.lastDate && staleDays(x.c.lastDate)>45).map(x=>x.acc.name);
+  if(stale.length) ins.push(`⚠️ Sem saldo novo há mais de 45 dias: <b>${stale.join(', ')}</b> — atualize para as análises continuarem fiéis.`);
+  const emptyAccs = invActiveAccounts().filter(a=>!accs.some(x=>x.acc.id===a.id)).map(a=>a.name);
+  if(emptyAccs.length) ins.push(`Contas ainda sem lançamentos: ${emptyAccs.join(', ')}.`);
+  document.getElementById('invAnaInsights').innerHTML =
+    '<b>💡 Insights</b><ul style="margin:8px 0 0;padding-left:18px;line-height:1.7">'+ins.map(i=>`<li>${i}</li>`).join('')+'</ul>';
+}
+
+// ---------- navegação entre views (Imposto FOREX × Investimentos) ----------
+function setView(v){
+  document.getElementById('viewForex').classList.toggle('hidden', v!=='forex');
+  document.getElementById('viewInvest').classList.toggle('hidden', v!=='invest');
+  document.getElementById('navForex').classList.toggle('active', v==='forex');
+  document.getElementById('navInvest').classList.toggle('active', v==='invest');
+  try{ localStorage.setItem(VIEW_KEY, v); }catch(e){}
+}
+function toggleHistory(){
+  const body=document.getElementById('historyBody');
+  const collapsed = body.style.display!=='none';
+  body.style.display = collapsed?'none':'block';
+  document.getElementById('histChev').textContent = collapsed?'▸':'▾';
+  try{ localStorage.setItem(HIST_COLLAPSE_KEY, collapsed?'1':'0'); }catch(e){}
+}
+function applyHistCollapse(){
+  const collapsed = localStorage.getItem(HIST_COLLAPSE_KEY)==='1';
+  document.getElementById('historyBody').style.display = collapsed?'none':'block';
+  document.getElementById('histChev').textContent = collapsed?'▸':'▾';
+}
+
+// ---------- UI wiring ----------
+const drop=document.getElementById('drop'), input=document.getElementById('fileInput');
+drop.onclick=()=>input.click();
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('hover');}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('hover');}));
+drop.addEventListener('drop',ev=>addFiles(ev.dataTransfer.files));
+input.addEventListener('change',ev=>{ addFiles(ev.target.files); input.value=''; });
+function addFiles(fl){
+  for(const file of fl){
+    if(!/\.(html?|htm|csv)$/i.test(file.name)) continue;
+    if(state.pending.some(f=>f.name===file.name && f.size===file.size)) continue;
+    state.pending.push(file);
+  }
+  renderPending();
+}
+function renderPending(){
+  document.getElementById('files').innerHTML = state.pending.map((f,i)=>
+    `<span class="chip">📄 ${f.name} <span class="rm" onclick="rmPending(${i})">✕</span></span>`).join('');
+  updateBtn();
+}
+function rmPending(i){ state.pending.splice(i,1); renderPending(); }
+function updateBtn(){
+  const btn=document.getElementById('calcBtn');
+  const hasReports = Object.keys(state.reports).length>0;
+  btn.disabled = state.pending.length===0 && !hasReports;
+  btn.textContent = state.pending.length>0 ? `Importar e calcular (${state.pending.length})` : 'Recalcular';
+}
+document.getElementById('calcBtn').addEventListener('click',()=>{
+  const btn=document.getElementById('calcBtn'); btn.disabled=true;
+  (state.pending.length>0 ? importPending() : computeAll()).finally(updateBtn);
+});
+['centAcct','ptaxType','rate'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{
+  if(Object.keys(state.reports).length>0) computeAll();
+}));
+document.getElementById('histInput').addEventListener('change',ev=>{
+  const f = ev.target.files[0]; ev.target.value='';
+  if(f) importHistory(f);
+});
+document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tabpanel').forEach(p=>p.classList.remove('active'));
+  tab.classList.add('active');
+  document.getElementById('panel-'+tab.dataset.tab).classList.add('active');
+}));
+
+// ---------- inicialização ----------
+(async function init(){
+  document.getElementById('verTag').textContent = 'v'+APP_VERSION;
+  document.title = 'Calculadora FOREX & Investimentos · v'+APP_VERSION;
+  setView(localStorage.getItem(VIEW_KEY)==='invest' ? 'invest' : 'forex');
+  applyHistCollapse();
+  state.reports = await loadReports();
+  state.inv = loadInv();
+  renderHistory(); updateBtn();
+  renderInv(); loadInvPtax();
+  gdRenderStatus(); setTimeout(gdRenderStatus,1200); // reavalia após o script do Google carregar
+  if(Object.keys(state.reports).length>0) computeAll();
+})();
+</script>
+</body>
+</html>
