@@ -466,7 +466,7 @@
 
 <script>
 // ---------- estado ----------
-const APP_VERSION = '3.2.0'; // atualizar a cada release (ver changelog no README)
+const APP_VERSION = '3.2.1'; // atualizar a cada release (ver changelog no README)
 const VIEW_KEY = 'forexViewV3'; // v3: a tela inicial passou a ser a Visão geral
 const HIST_COLLAPSE_KEY = 'forexHistCollV1';
 const state = { pending: [], reports: {}, trades: [], byMonth: [], byYear: [], byAccount: [], rate: 0.15, globalYear:null, contaCollapsed:new Set(), inv:null, invPtax:null, invCollapsed:new Set() };
@@ -2362,9 +2362,14 @@ function renderIncomeHeat(S, pm){
     : `<td><div class="hc" style="background:${v>0.005?'#24513D':(v<-0.005?'#5A2F35':'#2B2E36')}" title="${brl(v)}">${Math.abs(v)<0.005?'0':fmtCell(v)}</div></td>`;
   const head=`<thead><tr><th class="l">Conta · renda vem de</th>${pm.map(m=>`<th style="text-align:center">${shortMonth(m)}${m===curM?'*':''}</th>`).join('')}<th>Renda ${periodTxt()}</th><th>Renda média/mês</th><th>Renda/mês estimada</th><th title="Oscilação de preço (ganho de capital) — não é renda">Valorização média/mês</th></tr></thead>`;
   const dash='<span class="muted">—</span>';
-  const rows=D.rows.slice().sort((a,b)=>(b.est==null?-1e15:b.est)-(a.est==null?-1e15:a.est)).map(r=>`<tr><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}<div style="margin-top:3px;font-weight:400">${srcTag(r.src)}</div></th>${r.months.map(hc).join('')}
-    <td style="font-weight:600">${r.period==null?dash:deltaMoney(r.period,f,{plain:true})}</td><td>${r.avg==null?dash:deltaMoney(r.avg,f,{plain:true})}</td><td>${r.src==='nenhuma'?dash:incomeHtml(r.est)}</td>
-    <td>${r.valAvg==null?dash:deltaMoney(r.valAvg,f,{plain:true})}</td></tr>`).join('');
+  // contas em US$ (Nomad, Dólar…): lançamentos em dólar, exibidos em R$ pelo PTAX atual com o valor em US$ embaixo
+  const rows=D.rows.slice().sort((a,b)=>(b.est==null?-1e15:b.est)-(a.est==null?-1e15:a.est)).map(r=>{
+    const us=r.x.acc.currency==='USD' && S.rate;
+    const sub=v=> us && v!=null ? `<span class="sub2">${v<0?'−':''}${usd(Math.abs(v)/S.rate)}</span>` : '';
+    const hcr=v=> v==null ? hc(null) : hc(v).replace(`title="${brl(v)}"`, `title="${brl(v)}${us?' = '+usd(v/S.rate)+' (PTAX '+num(S.rate)+')':''}"`);
+    return `<tr><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}${us?' <span class="subtle" style="font-weight:400">· US$</span>':''}<div style="margin-top:3px;font-weight:400">${srcTag(r.src)}</div></th>${r.months.map(hcr).join('')}
+    <td style="font-weight:600">${r.period==null?dash:deltaMoney(r.period,f,{plain:true})+sub(r.period)}</td><td>${r.avg==null?dash:deltaMoney(r.avg,f,{plain:true})+sub(r.avg)}</td><td>${r.src==='nenhuma'?dash:incomeHtml(r.est)+sub(r.est)}</td>
+    <td>${r.valAvg==null?dash:deltaMoney(r.valAvg,f,{plain:true})+sub(r.valAvg)}</td></tr>`; }).join('');
   const valTot=D.rows.filter(r=>r.valAvg!=null), valSum=valTot.reduce((s,r)=>s+r.valAvg,0);
   const trow=`<tr><th scope="row" class="l">Carteira</th>${D.months.map(v=>v==null?hc(null):hc(v).replace('class="hc" style="','class="hc" style="font-weight:700;')).join('')}
     <td style="font-weight:700">${D.tot.period==null?dash:deltaMoney(D.tot.period,f,{plain:true})}</td><td>${D.tot.avg==null?dash:deltaMoney(D.tot.avg,f,{plain:true})}</td><td style="font-weight:700">${incomeHtml(D.tot.est)}</td>
@@ -2372,7 +2377,9 @@ function renderIncomeHeat(S, pm){
   tbl.innerHTML=head+'<tbody>'+rows+trow+'</tbody>';
   note.innerHTML='<b>Renda</b> é o dinheiro que a conta de fato gera: <b>Proventos</b> (bolsa: Nomad, B3) = só o que você lançar como Provento (dividendos, JCP, valor líquido); <b>Rendimento</b> (Caixinha, Dólar, trading…) = variação do saldo; <b>Sem renda</b> (Binance) = não entra. '+
     '<b>Valorização</b> é a oscilação de preço das contas de bolsa e cripto (ganho de capital): fica separada e <b>não</b> soma na renda. '+
-    '<b>Renda/mês estimada</b>: proventos = média dos últimos 12 meses; rendimento = saldo atual × taxa média ao mês. Troque a fonte de cada conta abrindo a conta na tabela acima. Valores em R$'+(S.rate?' (US$ pelo PTAX '+num(S.rate)+')':'')+'. * mês em andamento.';
+    '<b>Renda média/mês</b> = renda do período ÷ meses do período desde o início da conta (nas contas de proventos, mês sem provento conta como 0). '+
+    '<b>Renda/mês estimada</b>: proventos = média dos últimos 12 meses (ou desde o início da conta); rendimento = saldo atual × taxa média ao mês. '+
+    'Contas em <b>US$</b> (Nomad, Dólar) são lançadas em dólar e convertidas para R$ pelo PTAX atual; o valor em US$ aparece embaixo. Troque a fonte de cada conta abrindo a conta na tabela acima. Valores em R$'+(S.rate?' (US$ pelo PTAX '+num(S.rate)+')':'')+'. * mês em andamento.';
 }
 function setInvYieldCur(m){ try{ localStorage.setItem(INV_YIELD_CUR_KEY,m); }catch(e){} renderInv(); }
 // mode: 'BRL' | 'USD' (tudo convertido pelo PTAX atual) | 'native' (cada conta na sua moeda; total em R$)
@@ -2543,14 +2550,17 @@ function renderHome(){
     incBox.classList.remove('hidden');
     const rs=ID.rows.slice().sort((a,b)=>(b.est==null?-1e15:b.est)-(a.est==null?-1e15:a.est));
     const posTot=rs.reduce((s,r)=>s+(r.est>0?r.est:0),0);
-    const lastTxt=r=> r.last ? deltaMoney(conv(r.last.v),fmt,{plain:true})+'<span class="sub2">'+shortMonth(r.last.mes)+'</span>' : '<span class="muted">—</span>';
+    // contas em US$: com a tela em R$, mostra também o valor original em dólar
+    const usOf=r=> r.x.acc.currency==='USD' && cur==='BRL' && rate;
+    const sub=(r,v)=> usOf(r) && v!=null ? `<span class="sub2">${v<0?'−':''}${usd(Math.abs(v)/rate)}</span>` : '';
+    const lastTxt=r=> r.last ? deltaMoney(conv(r.last.v),fmt,{plain:true})+'<span class="sub2">'+(usOf(r)?(r.last.v<0?'−':'')+usd(Math.abs(r.last.v)/rate)+' · ':'')+shortMonth(r.last.mes)+'</span>' : '<span class="muted">—</span>';
     incBox.innerHTML=`<div class="toolbar" style="margin-bottom:6px"><h2 style="margin:0">Renda mensal por conta</h2>
         <span class="subtle">Renda estimada da carteira: <b style="font-size:15px">${incomeHtml(conv(ID.tot.est),fmt)}</b> por mês</span></div>
       <div class="scrollx"><table class="tbl"><thead><tr><th class="l" style="width:26%">Conta</th><th class="l">Renda vem de</th><th>Renda no último mês</th><th>Renda média ${periodTxt()}</th><th>Renda/mês estimada</th><th class="l" style="width:14%">Participação na renda</th><th title="Oscilação de preço (ganho de capital) — não é renda">Valorização média/mês</th></tr></thead><tbody>
-      ${rs.map(r=>`<tr class="acc" onclick="toggleInvOpen('${r.x.acc.id}')"><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}</th><td class="l">${srcTag(r.src)}</td>
-        <td>${r.src==='nenhuma'?'<span class="muted">—</span>':lastTxt(r)}</td><td>${r.avg==null?'<span class="muted">—</span>':deltaMoney(conv(r.avg),fmt,{plain:true})}</td><td style="font-weight:600">${r.src==='nenhuma'?'<span class="muted">—</span>':incomeHtml(conv(r.est),fmt)}</td>
+      ${rs.map(r=>`<tr class="acc" onclick="toggleInvOpen('${r.x.acc.id}')"><th scope="row" class="l" style="font-weight:600">${r.x.acc.name}${r.x.acc.currency==='USD'?' <span class="subtle" style="font-weight:400">· US$</span>':''}</th><td class="l">${srcTag(r.src)}</td>
+        <td>${r.src==='nenhuma'?'<span class="muted">—</span>':lastTxt(r)}</td><td>${r.avg==null?'<span class="muted">—</span>':deltaMoney(conv(r.avg),fmt,{plain:true})+sub(r,r.avg)}</td><td style="font-weight:600">${r.src==='nenhuma'?'<span class="muted">—</span>':incomeHtml(conv(r.est),fmt)+sub(r,r.est)}</td>
         <td class="l">${r.est>0&&posTot>0?`<div class="bar" style="width:100%"><i style="width:${(r.est/posTot*100).toFixed(1)}%;background:var(--accent)"></i></div>`:''}</td>
-        <td>${r.valAvg==null?'<span class="muted">—</span>':deltaMoney(conv(r.valAvg),fmt,{plain:true})}</td></tr>`).join('')}
+        <td>${r.valAvg==null?'<span class="muted">—</span>':deltaMoney(conv(r.valAvg),fmt,{plain:true})+sub(r,r.valAvg)}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="subtle" style="margin-top:8px;line-height:1.5"><b>Renda</b>: proventos lançados (Nomad, B3) e rendimento do saldo (Caixinha, Dólar, trading…); a Binance não gera renda. <b>Valorização</b> é a oscilação de preço das contas de bolsa e cripto — ganho de capital, separado da renda. Estimativa: proventos = média dos últimos 12 meses; rendimento = saldo atual × taxa média ao mês. Não é garantia de renda futura.
         <button class="linkbtn" onclick="setInvYieldCur('renda');setView('invest');document.getElementById('tblInvYield').scrollIntoView({behavior:'smooth',block:'center'})">Ver mês a mês</button></div>`;
